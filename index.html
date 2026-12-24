@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>COFFS Check-In Kiosk</title>
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="https://6b12c9005afcc60043a40e2a--symphonious-swan-9591e3.netlify.app/assets/coffs-logo.png">
@@ -40,11 +40,26 @@
         ::-webkit-scrollbar-thumb { background: #d6ccc2; border-radius: 9999px; }
         ::-webkit-scrollbar-thumb:hover { background: #b5a496; }
         .pin-dot { transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); }
-        .toast-enter { animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        @keyframes slideDown {
-            from { transform: translate(-50%, -100%); opacity: 0; }
-            to { transform: translate(-50%, 0); opacity: 1; }
+
+        /* Toast positioning & animation (safe on mobile + desktop) */
+        #toastContainer {
+            position: fixed;
+            top: calc(env(safe-area-inset-top, 0px) + 12px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 28rem;
+            z-index: 9999;
+            pointer-events: none;
         }
+        .toast-enter {
+            animation: slideDownToast 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes slideDownToast {
+            from { transform: translateY(-18px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
         .shake { animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both; }
         @keyframes shake {
             10%, 90% { transform: translate3d(-2px, 0, 0); }
@@ -52,12 +67,44 @@
             30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
             40%, 60% { transform: translate3d(6px, 0, 0); }
         }
+
+        /* Mobile modal & toast clearance */
+        @media (max-width: 640px) {
+            #toastContainer {
+                top: calc(env(safe-area-inset-top, 0px) + 8px);
+                left: 12px;
+                right: 12px;
+                width: auto;
+                max-width: none;
+                transform: none;
+            }
+            #toastBanner {
+                padding: 10px 12px;
+                border-radius: 16px;
+            }
+            #toastIcon {
+                width: 34px;
+                height: 34px;
+            }
+            #adminModal,
+            #pinModal,
+            #adminPinModal,
+            #editPersonModal,
+            #confirmModal {
+                padding-top: calc(env(safe-area-inset-top, 0px) + 74px);
+                padding-bottom: 16px;
+                align-items: flex-start;
+            }
+            #adminModal > div {
+                max-height: calc(100dvh - 96px);
+            }
+        }
     </style>
 </head>
 <body class="bg-cream text-espresso min-h-screen flex flex-col select-none">
 
     <!-- Toast Notification Banner -->
-    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-md pointer-events-none hidden">
+    <div id="toastContainer" class="hidden">
         <div id="toastBanner" class="toast-enter pointer-events-auto rounded-2xl shadow-2xl p-4 flex items-center gap-3 border">
             <div id="toastIcon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"></div>
             <div class="flex-1 min-w-0">
@@ -233,7 +280,7 @@
                 </button>
             </div>
 
-            <div class="flex border-b border-stone-200 bg-white px-4 overflow-x-auto">
+            <div class="flex border-b border-stone-200 bg-white px-4 overflow-x-auto shrink-0">
                 <button onclick="switchAdminTab('people')" id="tabBtn-people" class="admin-tab px-4 py-3 text-sm font-bold border-b-2 whitespace-nowrap flex items-center gap-1.5 border-mocha text-mocha">
                     <i data-lucide="users" class="w-4 h-4"></i> People
                 </button>
