@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>COFFS Check-In Kiosk</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="https://6b12c9005afcc60043a40e2a--symphonious-swan-9591e3.netlify.app/assets/coffs-logo.png">
+    <link rel="apple-touch-icon" href="https://6b12c9005afcc60043a40e2a--symphonious-swan-9591e3.netlify.app/assets/coffs-logo.png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FAF9F7',
+                        espresso: '#1A1A1A',
+                        mocha: '#8B5A2B',
+                        caramel: '#C89F72',
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FAF9F7;
+            color: #1A1A1A;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d6ccc2; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #b5a496; }
+        .pin-dot { transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); }
+        .toast-enter { animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slideDown {
+            from { transform: translate(-50%, -100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .shake { animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+    </style>
+</head>
+<body class="bg-cream text-espresso min-h-screen flex flex-col select-none">
+
+    <!-- Toast Notification Banner -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-md pointer-events-none hidden">
+        <div id="toastBanner" class="toast-enter pointer-events-auto rounded-2xl shadow-2xl p-4 flex items-center gap-3 border">
+            <div id="toastIcon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"></div>
+            <div class="flex-1 min-w-0">
+                <p id="toastTitle" class="font-bold text-sm truncate"></p>
+                <p id="toastMessage" class="text-xs opacity-90 truncate"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Header Bar -->
+    <header class="bg-white border-b border-stone-200 px-4 sm:px-6 py-3 flex items-center justify-between shadow-sm sticky top-0 z-30">
+        <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+            <img src="https://6b12c9005afcc60043a40e2a--symphonious-swan-9591e3.netlify.app/assets/coffs-logo.png" alt="COFFS Logo" class="h-10 sm:h-12 w-auto object-contain shrink-0 rounded-lg" onerror="this.style.display='none'">
+            <div class="min-w-0">
+                <h1 class="font-extrabold text-base sm:text-lg leading-tight text-espresso truncate">COFFS Check-In Kiosk</h1>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div class="hidden md:block text-right mr-1">
+                <div id="liveClock" class="font-bold text-base text-espresso leading-none tabular-nums">--:--:-- -- PHT</div>
+                <div id="liveDate" class="text-[11px] font-medium text-stone-500 mt-1">---</div>
+            </div>
+
+            <!-- Voice Mute / Unmute Toggle -->
+            <button id="muteToggleBtn" onclick="toggleMute()" title="Toggle Voice & Chime" class="p-2.5 sm:px-3 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 transition text-espresso flex items-center gap-1.5 text-xs font-semibold">
+                <i data-lucide="volume-2" id="muteIcon" class="w-4 h-4 text-mocha"></i>
+                <span id="muteLabel" class="hidden sm:inline">Sound On</span>
+            </button>
+
+            <!-- Admin Panel Button -->
+            <button onclick="openAdminPinPrompt()" class="flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-espresso hover:bg-stone-800 active:scale-95 transition text-white font-semibold text-sm shadow-sm">
+                <i data-lucide="shield-check" class="w-4 h-4 text-caramel"></i>
+                <span class="hidden sm:inline">Admin</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Kiosk Workspace -->
+    <main class="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Left / Main Area: User Profile Cards -->
+        <section class="lg:col-span-8 flex flex-col gap-4">
+            <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-stone-200/90 flex flex-col h-full">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-extrabold text-lg text-espresso flex items-center gap-2">
+                            <i data-lucide="users" class="w-5 h-5 text-mocha"></i>
+                            Tap Your Profile
+                        </h2>
+                        <p class="text-xs text-stone-500 mt-0.5">Select your card and enter your 4-digit PIN to check in or out.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="checkedInCounter" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">0 Checked In</span>
+                    </div>
+                </div>
+
+                <!-- Search filter -->
+                <div class="relative mb-4">
+                    <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" oninput="renderUserCards()" placeholder="Search by name or role..." class="w-full pl-10 pr-4 py-3 rounded-2xl bg-cream border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 focus:border-mocha transition">
+                </div>
+
+                <!-- Responsive Profile Cards Grid -->
+                <div id="userListContainer" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 overflow-y-auto pr-1"></div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Live Activity Log -->
+        <section class="lg:col-span-4 flex flex-col gap-4">
+            <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-stone-200/90 flex flex-col h-full">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-espresso flex items-center gap-2">
+                        <i data-lucide="activity" class="w-5 h-5 text-mocha"></i>
+                        Recent Activity
+                    </h2>
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Live
+                    </span>
+                </div>
+
+                <div id="activityLogContainer" class="flex-1 overflow-y-auto max-h-[380px] lg:max-h-[560px] space-y-2.5 pr-1"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- TOUCH 4-DIGIT PIN PAD MODAL (Check In / Check Out) -->
+    <div id="pinModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-stone-200 flex flex-col">
+            <div class="p-5 pb-4 text-center border-b border-stone-100 relative bg-cream/60">
+                <button onclick="closePinModal()" class="absolute right-4 top-4 p-2 rounded-xl hover:bg-stone-200/70 text-stone-500 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+                <div id="pinModalAvatar" class="w-16 h-16 rounded-2xl text-white font-extrabold text-2xl flex items-center justify-center mx-auto mb-2.5 shadow-md"></div>
+                <h3 id="pinModalName" class="font-extrabold text-xl text-espresso"></h3>
+                <p id="pinModalStatus" class="text-xs font-medium text-stone-500 mt-1"></p>
+            </div>
+
+            <div class="p-5">
+                <div class="mb-5">
+                    <div id="pinDotsContainer" class="flex justify-center gap-4 mb-2">
+                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-300 bg-transparent"></div>
+                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-300 bg-transparent"></div>
+                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-300 bg-transparent"></div>
+                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-300 bg-transparent"></div>
+                    </div>
+                    <p id="pinHint" class="text-center text-xs font-medium text-stone-400">Enter your 4-digit PIN</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5 mb-5">
+                    <button onclick="pressDigit('1')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">1</button>
+                    <button onclick="pressDigit('2')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">2</button>
+                    <button onclick="pressDigit('3')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">3</button>
+                    <button onclick="pressDigit('4')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">4</button>
+                    <button onclick="pressDigit('5')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">5</button>
+                    <button onclick="pressDigit('6')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">6</button>
+                    <button onclick="pressDigit('7')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">7</button>
+                    <button onclick="pressDigit('8')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">8</button>
+                    <button onclick="pressDigit('9')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">9</button>
+                    <button onclick="clearPin()" class="h-14 rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-xs font-extrabold text-stone-600 transition">CLR</button>
+                    <button onclick="pressDigit('0')" class="h-14 rounded-2xl bg-cream hover:bg-stone-200/70 active:bg-caramel/30 active:scale-95 text-2xl font-bold text-espresso border border-stone-200 transition">0</button>
+                    <button onclick="backspacePin()" class="h-14 rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 flex items-center justify-center text-stone-600 transition">
+                        <i data-lucide="delete" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btnCheckIn" onclick="submitAction('in')" class="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-sm shadow-lg shadow-emerald-200/80 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        Check In
+                    </button>
+                    <button id="btnCheckOut" onclick="submitAction('out')" class="py-3.5 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold text-sm shadow-lg shadow-amber-200/80 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        Check Out
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN PIN LOCK MODAL (Default: 0000) -->
+    <div id="adminPinModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-40 items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xs p-6 border border-stone-200 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-espresso text-caramel flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="lock" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-extrabold text-lg text-espresso">Admin Access</h3>
+            <p class="text-xs text-stone-500 mt-1 mb-4">Enter 4-digit Admin PIN <span class="text-stone-400">(default: 0000)</span></p>
+            <input type="password" id="adminPinInput" maxlength="4" inputmode="numeric" pattern="\d{4}" placeholder="••••" onkeydown="if(event.key==='Enter') verifyAdminPin()" class="w-full text-center tracking-[0.5em] font-mono text-2xl py-3 rounded-2xl border border-stone-300 bg-cream focus:outline-none focus:ring-2 focus:ring-mocha mb-4">
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeAdminPinModal()" class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm transition">Cancel</button>
+                <button onclick="verifyAdminPin()" class="py-2.5 rounded-xl bg-espresso hover:bg-stone-800 text-white font-bold text-sm transition">Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FULL ADMIN PANEL MODAL -->
+    <div id="adminModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-40 items-center justify-center p-3 sm:p-5 hidden">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-stone-200">
+            <div class="px-5 sm:px-6 py-4 border-b border-stone-200 flex items-center justify-between bg-cream">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-espresso text-caramel flex items-center justify-center">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-espresso text-base sm:text-lg">COFFS Admin Panel</h3>
+                        <p class="text-xs text-stone-500">Manage staff, logs, alerts & Firebase sync</p>
+                    </div>
+                </div>
+                <button onclick="closeAdminModal()" class="p-2 rounded-xl hover:bg-stone-200 text-stone-600 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex border-b border-stone-200 bg-white px-4 overflow-x-auto">
+                <button onclick="switchAdminTab('people')" id="tabBtn-people" class="admin-tab px-4 py-3 text-sm font-bold border-b-2 whitespace-nowrap flex items-center gap-1.5 border-mocha text-mocha">
+                    <i data-lucide="users" class="w-4 h-4"></i> People
+                </button>
+                <button onclick="switchAdminTab('logs')" id="tabBtn-logs" class="admin-tab px-4 py-3 text-sm font-bold border-b-2 border-transparent text-stone-500 hover:text-espresso whitespace-nowrap flex items-center gap-1.5">
+                    <i data-lucide="clipboard-list" class="w-4 h-4"></i> Activity Logs
+                </button>
+                <button onclick="switchAdminTab('alerts')" id="tabBtn-alerts" class="admin-tab px-4 py-3 text-sm font-bold border-b-2 border-transparent text-stone-500 hover:text-espresso whitespace-nowrap flex items-center gap-1.5">
+                    <i data-lucide="bell-ring" class="w-4 h-4"></i> Alerts & Voice
+                </button>
+                <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab px-4 py-3 text-sm font-bold border-b-2 border-transparent text-stone-500 hover:text-espresso whitespace-nowrap flex items-center gap-1.5">
+                    <i data-lucide="settings" class="w-4 h-4"></i> Sync & PIN
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
+                <!-- TAB 1: PEOPLE -->
+                <div id="tab-people" class="space-y-5">
+                    <form onsubmit="addNewAccount(event)" class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
+                        <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-4 h-4 text-mocha"></i> Add New Person
+                        </h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <input type="text" id="newAccName" required placeholder="Full Name" class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 bg-white">
+                            <input type="text" id="newAccRole" placeholder="Role (Barista, Cashier...)" class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 bg-white">
+                            <input type="text" id="newAccPin" required pattern="\d{4}" maxlength="4" inputmode="numeric" placeholder="4-digit PIN" class="px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 bg-white tracking-widest font-mono">
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-sm transition flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Add Person
+                            </button>
+                        </div>
+                    </form>
+
+                    <div>
+                        <h4 class="font-bold text-sm text-espresso mb-2.5">Manage Accounts</h4>
+                        <div id="adminUserList" class="space-y-2.5"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: ACTIVITY LOGS -->
+                <div id="tab-logs" class="hidden space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-2.5 justify-between">
+                        <div class="flex flex-1 gap-2">
+                            <select id="logFilterPerson" onchange="renderAdminLogs()" class="px-3 py-2 rounded-xl border border-stone-200 bg-cream text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-mocha/40">
+                                <option value="all">All People</option>
+                            </select>
+                            <select id="logFilterAction" onchange="renderAdminLogs()" class="px-3 py-2 rounded-xl border border-stone-200 bg-cream text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-mocha/40">
+                                <option value="all">All Actions</option>
+                                <option value="in">Check In Only</option>
+                                <option value="out">Check Out Only</option>
+                            </select>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="exportLogsCsv()" class="px-3.5 py-2 rounded-xl bg-espresso hover:bg-stone-800 text-white font-bold text-xs flex items-center gap-1.5 transition">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+                            </button>
+                            <button onclick="promptClearLogs()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+                                Clear All
+                            </button>
+                        </div>
+                    </div>
+                    <div id="adminLogTableContainer" class="border border-stone-200 rounded-2xl overflow-hidden overflow-x-auto"></div>
+                </div>
+
+                <!-- TAB 3: ALERTS & VOICE -->
+                <div id="tab-alerts" class="hidden space-y-5">
+                    <div class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
+                        <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
+                            <i data-lucide="volume-2" class="w-4 h-4 text-mocha"></i> Voice & Chime Announcements
+                        </h4>
+                        <p class="text-xs text-stone-500">Plays a pleasant chime and speaks: <em>"Check in successfully for [Name]"</em> or <em>"Check out successfully for [Name]"</em>.</p>
+                        <div class="flex flex-wrap gap-2.5 pt-1">
+                            <button onclick="toggleMute()" class="px-4 py-2 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 font-bold text-xs text-espresso flex items-center gap-1.5 transition">
+                                <i data-lucide="volume-2" class="w-4 h-4 text-mocha"></i> Toggle Mute/Unmute
+                            </button>
+                            <button onclick="testVoiceAnnouncement()" class="px-4 py-2 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-xs flex items-center gap-1.5 transition">
+                                <i data-lucide="play" class="w-4 h-4"></i> Test Voice
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
+                                    <i data-lucide="bell" class="w-4 h-4 text-mocha"></i> Browser Desktop Notifications
+                                </h4>
+                                <p class="text-xs text-stone-500 mt-0.5">Immediately pops up an alert when someone checks in or out.</p>
+                            </div>
+                            <span id="notifPermissionBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-200 text-stone-600 shrink-0">Default</span>
+                        </div>
+                        <button onclick="requestNotificationPermission()" class="px-4 py-2 rounded-xl bg-espresso hover:bg-stone-800 text-white font-bold text-xs transition">
+                            Enable Browser Alerts
+                        </button>
+                    </div>
+
+                    <div class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
+                        <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
+                            <i data-lucide="send" class="w-4 h-4 text-mocha"></i> Remote Phone Alerts (Webhook / ntfy.sh / Discord)
+                        </h4>
+                        <p class="text-xs text-stone-500">Paste a Discord/Slack webhook URL, ntfy.sh topic URL (e.g., <code>https://ntfy.sh/coffs-alerts</code>), or custom webhook to receive instant phone alerts.</p>
+                        <input type="url" id="webhookUrlInput" placeholder="https://ntfy.sh/your-coffs-topic or webhook URL" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 bg-white">
+                        <div class="flex flex-wrap gap-2.5">
+                            <button onclick="saveWebhookUrl()" class="px-4 py-2 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-xs transition">
+                                Save Webhook URL
+                            </button>
+                            <button onclick="sendTestWebhook()" class="px-4 py-2 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 text-espresso font-bold text-xs transition">
+                                Send Test Alert
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: SYNC & PIN -->
+                <div id="tab-settings" class="hidden space-y-5">
+                    <div class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
+                        <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
+                            <i data-lucide="key-round" class="w-4 h-4 text-mocha"></i> Change Admin PIN
+                        </h4>
+                        <div class="flex gap-2.5 max-w-xs">
+                            <input type="text" id="newAdminPinInput" maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="New 4-digit PIN" class="flex-1 px-3.5 py-2 rounded-xl border border-stone-200 text-sm font-mono tracking-widest bg-white focus:outline-none focus:ring-2 focus:ring-mocha/40">
+                            <button onclick="saveAdminPin()" class="px-4 py-2 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-xs transition">
+                                Update
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
+                        <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
+                            <i data-lucide="database" class="w-4 h-4 text-mocha"></i> Firebase Live Sync (#sync= Link)
+                        </h4>
+                        <p class="text-xs text-stone-500">Paste your full stamp app URL or the <code>#sync=...</code> string here to connect to Firestore without editing code.</p>
+                        <textarea id="manualSyncInput" rows="2" placeholder="Paste https://...#sync=... or #sync=..." class="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-xs font-mono bg-white focus:outline-none focus:ring-2 focus:ring-mocha/40"></textarea>
+                        <div class="flex flex-wrap gap-2.5">
+                            <button onclick="connectManualSync()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                                Save & Connect
+                            </button>
+                            <button onclick="disconnectSync()" class="px-4 py-2 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 text-rose-600 font-bold text-xs transition">
+                                Disconnect
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Person Sub-Modal -->
+    <div id="editPersonModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 border border-stone-200 space-y-4">
+            <h3 class="font-extrabold text-lg text-espresso">Edit Person</h3>
+            <form onsubmit="saveEditedPerson(event)" class="space-y-3">
+                <input type="hidden" id="editAccId">
+                <div>
+                    <label class="text-xs font-bold text-stone-500 block mb-1">Full Name</label>
+                    <input type="text" id="editAccName" required class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-cream text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-stone-500 block mb-1">Role</label>
+                    <input type="text" id="editAccRole" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-cream text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-stone-500 block mb-1">4-Digit PIN</label>
+                    <input type="text" id="editAccPin" required pattern="\d{4}" maxlength="4" inputmode="numeric" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-cream text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-mocha/40">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 pt-2">
+                    <button type="button" onclick="closeEditPersonModal()" class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm transition">Cancel</button>
+                    <button type="submit" class="py-2.5 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-sm transition">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirmModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xs p-6 border border-stone-200 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 id="confirmTitle" class="font-extrabold text-base text-espresso">Are you sure?</h3>
+                <p id="confirmMessage" class="text-xs text-stone-500 mt-1"></p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm transition">Cancel</button>
+                <button id="confirmYesBtn" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic & Firebase Sync -->
+    <script type="module">
+        const DEFAULT_USERS = [
+            { id: 'u1', name: 'Alex Rivera', role: 'Barista', pin: '1111', color: 'bg-mocha', checkedIn: false, lastActionTime: null },
+            { id: 'u2', name: 'Maria Santos', role: 'Manager', pin: '2222', color: 'bg-emerald-700', checkedIn: true, lastActionTime: new Date(Date.now() - 38 * 60000).toISOString() },
+            { id: 'u3', name: 'Ben Torres', role: 'Cashier', pin: '3333', color: 'bg-stone-700', checkedIn: false, lastActionTime: null },
+            { id: 'u4', name: 'Sam Cruz', role: 'Staff', pin: '4444', color: 'bg-amber-700', checkedIn: false, lastActionTime: null }
+        ];
+
+        const AVATAR_COLORS = ['bg-mocha', 'bg-emerald-700', 'bg-stone-800', 'bg-amber-700', 'bg-[#6F4E37]', 'bg-[#4E342E]', 'bg-slate-700'];
+
+        // State
+        let users = [];
+        let logs = [];
+        let selectedUserId = null;
+        let currentPin = '';
+        let adminPin = localStorage.getItem('coffs_admin_pin') || '0000';
+        let isMuted = localStorage.getItem('coffs_muted') === 'true';
+        let webhookUrl = localStorage.getItem('coffs_webhook_url') || '';
+        let firebaseDb = null;
+        let firestoreFns = null;
+        let isFirebaseActive = false;
+
+        // Web Audio API Pleasant Chime
+        function playChime(type = 'in') {
+            if (isMuted) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const notes = type === 'in' ? [523.25, 659.25, 783.99] : [659.25, 523.25, 392.00];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.11);
+                    gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.11);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.11 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + i * 0.11);
+                    osc.stop(ctx.currentTime + i * 0.11 + 0.38);
+                });
+            } catch (err) {
+                console.warn('Audio chime unavailable:', err);
+            }
+        }
+
+        // Web Speech API Announcement
+        function speakAnnouncement(text) {
+            if (isMuted || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.rate = 0.96;
+                utter.pitch = 1.02;
+                utter.volume = 1;
+                window.speechSynthesis.speak(utter);
+            } catch (err) {
+                console.warn('Speech synthesis error:', err);
+            }
+        }
+
+        function announceCheckAction(name, action) {
+            playChime(action);
+            const phrase = action === 'in'
+                ? `Check in successfully for ${name}`
+                : `Check out successfully for ${name}`;
+            setTimeout(() => speakAnnouncement(phrase), 320);
+        }
+
+        window.toggleMute = function () {
+            isMuted = !isMuted;
+            localStorage.setItem('coffs_muted', isMuted);
+            updateMuteUI();
+            showToast(isMuted ? 'Sound Muted' : 'Sound Enabled', isMuted ? 'Voice & chime alerts paused.' : 'Voice & chime alerts active.', 'success');
+        };
+
+        function updateMuteUI() {
+            const icon = document.getElementById('muteIcon');
+            const label = document.getElementById('muteLabel');
+            if (icon) icon.setAttribute('data-lucide', isMuted ? 'volume-x' : 'volume-2');
+            if (label) label.textContent = isMuted ? 'Muted' : 'Sound On';
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.testVoiceAnnouncement = function () {
+            const wasMuted = isMuted;
+            isMuted = false;
+            announceCheckAction('Maria', 'in');
+            isMuted = wasMuted;
+            showToast('Testing Voice', 'Playing chime + speech announcement.', 'success');
+        };
+
+        // Admin Alerts (Browser Notification + Fixed Webhook/ntfy.sh/Discord)
+        window.requestNotificationPermission = async function () {
+            if (!('Notification' in window)) {
+                showToast('Not Supported', 'Your browser does not support desktop alerts.', 'error');
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            updateNotifBadge();
+            showToast('Notifications', `Permission status: ${perm}`, perm === 'granted' ? 'success' : 'error');
+        };
+
+        function updateNotifBadge() {
+            const badge = document.getElementById('notifPermissionBadge');
+            if (!badge || !('Notification' in window)) return;
+            const p = Notification.permission;
+            badge.textContent = p.charAt(0).toUpperCase() + p.slice(1);
+            badge.className = p === 'granted'
+                ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 shrink-0'
+                : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-200 text-stone-600 shrink-0';
+        }
+
+        function triggerAdminAlerts(name, action, isoTime) {
+            const timeStr = formatTime(isoTime);
+            const actionWord = action === 'in' ? 'IN' : 'OUT';
+            const title = `COFFS Alert: ${name} checked ${actionWord}`;
+            const body = `${name} checked ${actionWord} at ${timeStr}`;
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification(title, { body });
+                } catch (err) {
+                    console.warn('Notification error:', err);
+                }
+            }
+
+            if (webhookUrl) {
+                sendWebhookPayload(webhookUrl, title, body, { name, action: actionWord, timestamp: isoTime });
+            }
+        }
+
+        async function sendWebhookPayload(url, title, body, meta) {
+            try {
+                const isNtfy = url.includes('ntfy.sh');
+                const isDiscord = url.includes('discord.com/api/webhooks');
+                if (isNtfy) {
+                    await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain' },
+                        body: `${title}\n${body}`
+                    });
+                    return;
+                }
+                const payload = isDiscord
+                    ? { content: `**${title}** — ${body}` }
+                    : { title, message: body, text: `${title}: ${body}`, ...meta };
+
+                await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {
+                console.warn('Webhook delivery warning:', err);
+            }
+        }
+
+        window.saveWebhookUrl = function () {
+            webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+            localStorage.setItem('coffs_webhook_url', webhookUrl);
+            showToast('Webhook Saved', webhookUrl ? 'Remote phone alerts enabled.' : 'Remote alerts cleared.', 'success');
+        };
+
+        window.sendTestWebhook = function () {
+            const url = document.getElementById('webhookUrlInput').value.trim() || webhookUrl;
+            if (!url) {
+                showToast('No URL', 'Enter a webhook or ntfy.sh URL first.', 'error');
+                return;
+            }
+            sendWebhookPayload(url, 'COFFS Alert: Test Notification', 'Your kiosk remote alert connection is working!', { action: 'TEST' });
+            showToast('Test Alert Sent', 'Check your phone / Discord / ntfy app.', 'success');
+        };
+
+        // Parse #sync= Base64 Firebase config
+        function parseSyncConfig(rawStr) {
+            try {
+                const match = (rawStr || '').match(/sync=([^&]+)/);
+                if (!match) return null;
+                const decoded = decodeURIComponent(match[1]);
+                const config = JSON.parse(atob(decoded));
+                if (config && config.apiKey && config.projectId) return config;
+            } catch (err) {
+                console.warn('Could not parse #sync= config:', err);
+            }
+            return null;
+        }
+
+        function loadLocalData() {
+            const savedUsers = localStorage.getItem('coffs_users_v2');
+            const savedLogs = localStorage.getItem('coffs_logs_v2');
+            users = savedUsers ? JSON.parse(savedUsers) : DEFAULT_USERS.map(u => ({ ...u }));
+            logs = savedLogs ? JSON.parse(savedLogs) : [
+                { id: 'l1', userId: 'u2', userName: 'Maria Santos', action: 'in', timestamp: new Date(Date.now() - 38 * 60000).toISOString() }
+            ];
+        }
+
+        function saveLocalData() {
+            localStorage.setItem('coffs_users_v2', JSON.stringify(users));
+            localStorage.setItem('coffs_logs_v2', JSON.stringify(logs));
+        }
+
+        async function initBackend() {
+            loadLocalData();
+            const rawHash = window.location.hash || localStorage.getItem('coffs_manual_sync') || '';
+            const fbConfig = parseSyncConfig(rawHash);
+
+            if (fbConfig) {
+                try {
+                    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+                    const fs = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+                    const app = initializeApp(fbConfig);
+                    firebaseDb = fs.getFirestore(app);
+                    firestoreFns = fs;
+                    isFirebaseActive = true;
+
+                    fs.onSnapshot(fs.collection(firebaseDb, 'users'), (snap) => {
+                        if (!snap.empty) {
+                            users = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                            saveLocalData();
+                            renderAll();
+                        } else {
+                            users.forEach(u => fs.setDoc(fs.doc(firebaseDb, 'users', u.id), u));
+                        }
+                    });
+
+                    const q = fs.query(fs.collection(firebaseDb, 'logs'), fs.orderBy('timestamp', 'desc'), fs.limit(100));
+                    fs.onSnapshot(q, (snap) => {
+                        if (!snap.empty) {
+                            logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                            saveLocalData();
+                            renderLogs();
+                        }
+                    });
+                } catch (err) {
+                    console.warn('Firebase connection failed, using local fallback:', err);
+                    isFirebaseActive = false;
+                }
+            }
+            renderAll();
+        }
+
+        window.connectManualSync = function () {
+            const val = document.getElementById('manualSyncInput').value.trim();
+            if (!parseSyncConfig(val)) {
+                showToast('Invalid Link', 'Could not find valid #sync= config in that link.', 'error');
+                return;
+            }
+            localStorage.setItem('coffs_manual_sync', val);
+            showToast('Sync Saved', 'Reloading to connect Firebase...', 'success');
+            setTimeout(() => window.location.reload(), 900);
+        };
+
+        window.disconnectSync = function () {
+            localStorage.removeItem('coffs_manual_sync');
+            if (window.location.hash) window.location.hash = '';
+            showToast('Disconnected', 'Firebase sync disconnected.', 'success');
+            setTimeout(() => window.location.reload(), 700);
+        };
+
+        // Philippine Standard Time Helpers (Asia/Manila)
+        function formatTime(isoStr) {
+            if (!isoStr) return '';
+            return new Date(isoStr).toLocaleTimeString('en-PH', {
+                timeZone: 'Asia/Manila',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            }) + ' PHT';
+        }
+        function formatShortTime(isoStr) {
+            if (!isoStr) return '';
+            return new Date(isoStr).toLocaleTimeString('en-PH', {
+                timeZone: 'Asia/Manila',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+        function formatFullDateTime(isoStr) {
+            if (!isoStr) return '';
+            return new Date(isoStr).toLocaleString('en-PH', {
+                timeZone: 'Asia/Manila',
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            }) + ' PHT';
+        }
+        function getInitials(name) {
+            return (name || '?').split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+        }
+
+        // Toast Banner
+        let toastTimeout = null;
+        window.showToast = function (title, message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const banner = document.getElementById('toastBanner');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = message;
+
+            if (type === 'in') {
+                banner.className = 'toast-enter pointer-events-auto rounded-2xl shadow-2xl p-4 flex items-center gap-3 border bg-emerald-700 text-white border-emerald-600';
+                icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-600/60';
+                icon.innerHTML = '<i data-lucide="log-in" class="w-5 h-5"></i>';
+            } else if (type === 'out') {
+                banner.className = 'toast-enter pointer-events-auto rounded-2xl shadow-2xl p-4 flex items-center gap-3 border bg-amber-600 text-white border-amber-500';
+                icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-500/50';
+                icon.innerHTML = '<i data-lucide="log-out" class="w-5 h-5"></i>';
+            } else if (type === 'error') {
+                banner.className = 'toast-enter pointer-events-auto rounded-2xl shadow-2xl p-4 flex items-center gap-3 border bg-espresso text-white border-stone-700';
+                icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-rose-500/20 text-rose-400';
+                icon.innerHTML = '<i data-lucide="alert-circle" class="w-5 h-5"></i>';
+            } else {
+                banner.className = 'toast-enter pointer-events-auto rounded-2xl shadow-2xl p-4 flex items-center gap-3 border bg-espresso text-white border-stone-700';
+                icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-mocha text-white';
+                icon.innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i>';
+            }
+            container.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => container.classList.add('hidden'), 3600);
+        };
+
+        // Live Clock (Philippine Standard Time)
+        function updateClock() {
+            const now = new Date();
+            const clockEl = document.getElementById('liveClock');
+            const dateEl = document.getElementById('liveDate');
+            if (clockEl) {
+                clockEl.textContent = now.toLocaleTimeString('en-PH', {
+                    timeZone: 'Asia/Manila',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                }) + ' PHT';
+            }
+            if (dateEl) {
+                dateEl.textContent = now.toLocaleDateString('en-PH', {
+                    timeZone: 'Asia/Manila',
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                });
+            }
+        }
+
+        // Render Profile Cards
+        window.renderUserCards = function () {
+            const container = document.getElementById('userListContainer');
+            const query = (document.getElementById('searchInput').value || '').toLowerCase();
+            const filtered = users.filter(u => u.name.toLowerCase().includes(query) || (u.role || '').toLowerCase().includes(query));
+            const activeCount = users.filter(u => u.checkedIn).length;
+            document.getElementById('checkedInCounter').textContent = `${activeCount} Checked In`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-12 text-sm text-stone-400">No matching accounts found.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(u => {
+                const badge = u.checkedIn
+                    ? `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>Checked In</span>`
+                    : `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Checked Out</span>`;
+                const lastTime = u.lastActionTime ? `Last: ${formatShortTime(u.lastActionTime)}` : 'No activity yet';
+
+                return `
+                    <button onclick="openPinModal('${u.id}')" class="text-left p-4 rounded-2xl border-2 border-stone-200/80 bg-cream hover:bg-white hover:border-caramel hover:shadow-md active:scale-[0.98] transition flex flex-col gap-3">
+                        <div class="flex items-center gap-3 w-full">
+                            <div class="w-12 h-12 rounded-2xl ${u.color || 'bg-mocha'} text-white font-extrabold text-base flex items-center justify-center shrink-0 shadow-sm">
+                                ${getInitials(u.name)}
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="font-extrabold text-espresso text-base truncate">${u.name}</div>
+                                <div class="text-xs font-medium text-stone-500 truncate">${u.role || 'Staff'}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between pt-2 border-t border-stone-200/70 w-full">
+                            ${badge}
+                            <span class="text-[11px] font-medium text-stone-400">${lastTime}</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        };
+
+        // Touch PIN Modal
+        window.openPinModal = function (id) {
+            const user = users.find(u => u.id === id);
+            if (!user) return;
+            selectedUserId = id;
+            currentPin = '';
+            updatePinDots();
+
+            const avatar = document.getElementById('pinModalAvatar');
+            avatar.className = `w-16 h-16 rounded-2xl ${user.color || 'bg-mocha'} text-white font-extrabold text-2xl flex items-center justify-center mx-auto mb-2.5 shadow-md`;
+            avatar.textContent = getInitials(user.name);
+            document.getElementById('pinModalName').textContent = user.name;
+            document.getElementById('pinModalStatus').innerHTML = user.checkedIn
+                ? `<span class="text-emerald-700 font-bold">Currently Checked In</span> since ${formatShortTime(user.lastActionTime)}`
+                : `<span class="text-amber-700 font-bold">Currently Checked Out</span>`;
+
+            const btnIn = document.getElementById('btnCheckIn');
+            const btnOut = document.getElementById('btnCheckOut');
+            btnIn.classList.toggle('ring-4', !user.checkedIn);
+            btnIn.classList.toggle('ring-emerald-200', !user.checkedIn);
+            btnOut.classList.toggle('ring-4', user.checkedIn);
+            btnOut.classList.toggle('ring-amber-200', user.checkedIn);
+
+            const modal = document.getElementById('pinModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.closePinModal = function () {
+            const modal = document.getElementById('pinModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            currentPin = '';
+        };
+
+        window.pressDigit = function (d) {
+            if (currentPin.length < 4) {
+                currentPin += d;
+                updatePinDots();
+            }
+        };
+        window.backspacePin = function () {
+            currentPin = currentPin.slice(0, -1);
+            updatePinDots();
+        };
+        window.clearPin = function () {
+            currentPin = '';
+            updatePinDots();
+        };
+
+        function updatePinDots() {
+            const dots = document.querySelectorAll('#pinDotsContainer .pin-dot');
+            dots.forEach((dot, i) => {
+                if (i < currentPin.length) {
+                    dot.classList.add('bg-mocha', 'border-mocha', 'scale-110');
+                    dot.classList.remove('bg-transparent', 'border-stone-300');
+                } else {
+                    dot.classList.remove('bg-mocha', 'border-mocha', 'scale-110');
+                    dot.classList.add('bg-transparent', 'border-stone-300');
+                }
+            });
+        }
+
+        function shakePinPad(msg) {
+            const c = document.getElementById('pinDotsContainer');
+            const h = document.getElementById('pinHint');
+            c.classList.remove('shake');
+            void c.offsetWidth;
+            c.classList.add('shake');
+            h.textContent = msg;
+            h.classList.add('text-rose-600');
+            setTimeout(() => {
+                h.textContent = 'Enter your 4-digit PIN';
+                h.classList.remove('text-rose-600');
+            }, 2200);
+        }
+
+        // Submit Check In / Check Out
+        window.submitAction = async function (action) {
+            const user = users.find(u => u.id === selectedUserId);
+            if (!user) return;
+            if (currentPin.length !== 4) {
+                shakePinPad('Please enter all 4 digits');
+                return;
+            }
+            if (currentPin !== user.pin) {
+                shakePinPad('Incorrect PIN. Try again.');
+                currentPin = '';
+                updatePinDots();
+                return;
+            }
+
+            const nowIso = new Date().toISOString();
+            const isCheckIn = action === 'in';
+            user.checkedIn = isCheckIn;
+            user.lastActionTime = nowIso;
+
+            const logEntry = {
+                id: 'log_' + Date.now(),
+                userId: user.id,
+                userName: user.name,
+                action,
+                timestamp: nowIso
+            };
+
+            logs.unshift(logEntry);
+            if (logs.length > 200) logs.pop();
+            saveLocalData();
+
+            if (isFirebaseActive && firestoreFns) {
+                try {
+                    await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', user.id), user);
+                    await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'logs', logEntry.id), logEntry);
+                } catch (err) {
+                    console.error('Firestore write error:', err);
+                }
+            }
+
+            closePinModal();
+            renderAll();
+
+            announceCheckAction(user.name, action);
+            triggerAdminAlerts(user.name, action, nowIso);
+            showToast(
+                `${user.name} ${isCheckIn ? 'Checked In' : 'Checked Out'}`,
+                `Recorded at ${formatTime(nowIso)}`,
+                action
+            );
+        };
+
+        // Render Sidebar Activity Log
+        window.renderLogs = function () {
+            const container = document.getElementById('activityLogContainer');
+            if (logs.length === 0) {
+                container.innerHTML = `<div class="text-center py-10 text-sm text-stone-400">No activity recorded yet.</div>`;
+                return;
+            }
+            container.innerHTML = logs.slice(0, 25).map(log => {
+                const isIn = log.action === 'in';
+                return `
+                    <div class="p-3 rounded-2xl bg-cream border border-stone-100 flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                            <i data-lucide="${isIn ? 'log-in' : 'log-out'}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-bold text-sm text-espresso truncate">${log.userName}</p>
+                            <p class="text-[11px] font-semibold ${isIn ? 'text-emerald-700' : 'text-amber-700'}">${isIn ? 'Checked In' : 'Checked Out'}</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-xs font-bold text-stone-700 tabular-nums">${formatShortTime(log.timestamp)}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        // Admin PIN Gate
+        window.openAdminPinPrompt = function () {
+            document.getElementById('adminPinInput').value = '';
+            const m = document.getElementById('adminPinModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
+        };
+        window.closeAdminPinModal = function () {
+            const m = document.getElementById('adminPinModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+        window.verifyAdminPin = function () {
+            const val = document.getElementById('adminPinInput').value.trim();
+            if (val === adminPin) {
+                closeAdminPinModal();
+                openAdminModal();
+            } else {
+                showToast('Access Denied', 'Incorrect Admin PIN.', 'error');
+                document.getElementById('adminPinInput').value = '';
+            }
+        };
+
+        // Admin Modal Controls
+        window.openAdminModal = function () {
+            document.getElementById('webhookUrlInput').value = webhookUrl;
+            document.getElementById('manualSyncInput').value = localStorage.getItem('coffs_manual_sync') || '';
+            updateNotifBadge();
+            populateLogPersonFilter();
+            renderAdminList();
+            renderAdminLogs();
+            const m = document.getElementById('adminModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        };
+        window.closeAdminModal = function () {
+            const m = document.getElementById('adminModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+
+        window.switchAdminTab = function (tabName) {
+            ['people', 'logs', 'alerts', 'settings'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                const btn = document.getElementById(`tabBtn-${t}`);
+                if (t === tabName) {
+                    btn.classList.add('border-mocha', 'text-mocha');
+                    btn.classList.remove('border-transparent', 'text-stone-500');
+                } else {
+                    btn.classList.remove('border-mocha', 'text-mocha');
+                    btn.classList.add('border-transparent', 'text-stone-500');
+                }
+            });
+            if (tabName === 'logs') renderAdminLogs();
+            if (window.lucide) lucide.createIcons();
+        };
+
+        // Admin People CRUD
+        window.renderAdminList = function () {
+            const list = document.getElementById('adminUserList');
+            list.innerHTML = users.map(u => `
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-cream border border-stone-200">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl ${u.color || 'bg-mocha'} text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            ${getInitials(u.name)}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-bold text-sm text-espresso truncate">${u.name}</p>
+                            <p class="text-xs text-stone-500">${u.role || 'Staff'} • PIN: <span class="font-mono font-bold text-espresso">${u.pin}</span></p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="openEditPersonModal('${u.id}')" class="p-2 rounded-xl bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition" title="Edit">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="promptDeletePerson('${u.id}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition" title="Remove">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.addNewAccount = async function (e) {
+            e.preventDefault();
+            const name = document.getElementById('newAccName').value.trim();
+            const role = document.getElementById('newAccRole').value.trim() || 'Staff';
+            const pin = document.getElementById('newAccPin').value.trim();
+            if (!name || !/^\d{4}$/.test(pin)) return;
+
+            const newUser = {
+                id: 'u_' + Date.now(),
+                name, role, pin,
+                color: AVATAR_COLORS[users.length % AVATAR_COLORS.length],
+                checkedIn: false,
+                lastActionTime: null
+            };
+            users.push(newUser);
+            saveLocalData();
+            if (isFirebaseActive && firestoreFns) {
+                await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', newUser.id), newUser);
+            }
+            e.target.reset();
+            renderAdminList();
+            populateLogPersonFilter();
+            renderAll();
+            showToast('Person Added', `${name} added with PIN ${pin}.`, 'success');
+        };
+
+        window.openEditPersonModal = function (id) {
+            const u = users.find(x => x.id === id);
+            if (!u) return;
+            document.getElementById('editAccId').value = u.id;
+            document.getElementById('editAccName').value = u.name;
+            document.getElementById('editAccRole').value = u.role || '';
+            document.getElementById('editAccPin').value = u.pin;
+            const m = document.getElementById('editPersonModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        };
+
+        window.closeEditPersonModal = function () {
+            const m = document.getElementById('editPersonModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+
+        window.saveEditedPerson = async function (e) {
+            e.preventDefault();
+            const id = document.getElementById('editAccId').value;
+            const u = users.find(x => x.id === id);
+            if (!u) return;
+            u.name = document.getElementById('editAccName').value.trim();
+            u.role = document.getElementById('editAccRole').value.trim() || 'Staff';
+            u.pin = document.getElementById('editAccPin').value.trim();
+            saveLocalData();
+            if (isFirebaseActive && firestoreFns) {
+                await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', u.id), u);
+            }
+            closeEditPersonModal();
+            renderAdminList();
+            populateLogPersonFilter();
+            renderAll();
+            showToast('Updated', `Saved changes for ${u.name}.`, 'success');
+        };
+
+        // Custom Confirm Modal Helpers
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const yesBtn = document.getElementById('confirmYesBtn');
+            yesBtn.onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+            const m = document.getElementById('confirmModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        window.closeConfirmModal = function () {
+            const m = document.getElementById('confirmModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+
+        window.promptDeletePerson = function (id) {
+            const u = users.find(x => x.id === id);
+            if (!u) return;
+            openConfirmModal(`Remove ${u.name}?`, 'This will remove their account from the kiosk.', async () => {
+                users = users.filter(x => x.id !== id);
+                saveLocalData();
+                if (isFirebaseActive && firestoreFns) {
+                    await firestoreFns.deleteDoc(firestoreFns.doc(firebaseDb, 'users', id));
+                }
+                renderAdminList();
+                populateLogPersonFilter();
+                renderAll();
+                showToast('Removed', `${u.name} has been removed.`, 'success');
+            });
+        };
+
+        window.promptClearLogs = function () {
+            openConfirmModal('Clear all logs?', 'This removes all recorded check-in/out history.', () => {
+                logs = [];
+                saveLocalData();
+                renderAdminLogs();
+                renderLogs();
+                showToast('Logs Cleared', 'All activity history removed.', 'success');
+            });
+        };
+
+        // Admin Logs Table & CSV Export
+        function populateLogPersonFilter() {
+            const sel = document.getElementById('logFilterPerson');
+            const names = [...new Set([...users.map(u => u.name), ...logs.map(l => l.userName)])];
+            sel.innerHTML = `<option value="all">All People</option>` + names.map(n => `<option value="${n}">${n}</option>`).join('');
+        }
+
+        window.renderAdminLogs = function () {
+            const pFilter = document.getElementById('logFilterPerson').value;
+            const aFilter = document.getElementById('logFilterAction').value;
+            const filtered = logs.filter(l => (pFilter === 'all' || l.userName === pFilter) && (aFilter === 'all' || l.action === aFilter));
+            const box = document.getElementById('adminLogTableContainer');
+
+            if (filtered.length === 0) {
+                box.innerHTML = `<div class="p-8 text-center text-sm text-stone-400">No logs match your filters.</div>`;
+                return;
+            }
+            box.innerHTML = `
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-cream border-b border-stone-200 text-stone-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-2.5">Person</th>
+                            <th class="px-4 py-2.5">Action</th>
+                            <th class="px-4 py-2.5">Date & Time</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                        ${filtered.map(l => `
+                            <tr class="hover:bg-cream/50">
+                                <td class="px-4 py-2.5 font-bold text-espresso">${l.userName}</td>
+                                <td class="px-4 py-2.5">
+                                    <span class="px-2 py-0.5 rounded-full font-bold ${l.action === 'in' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                        ${l.action === 'in' ? 'Check In' : 'Check Out'}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 text-stone-600 tabular-nums">${formatFullDateTime(l.timestamp)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        };
+
+        window.exportLogsCsv = function () {
+            if (logs.length === 0) {
+                showToast('No Logs', 'Nothing to export yet.', 'error');
+                return;
+            }
+            const header = ['Name,Action,Timestamp'];
+            const rows = logs.map(l => `"${l.userName}","${l.action === 'in' ? 'Check In' : 'Check Out'}","${formatFullDateTime(l.timestamp)}"`);
+            const csv = header.concat(rows).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `coffs-checkin-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported', 'CSV file downloaded.', 'success');
+        };
+
+        window.saveAdminPin = function () {
+            const np = document.getElementById('newAdminPinInput').value.trim();
+            if (!/^\d{4}$/.test(np)) {
+                showToast('Invalid PIN', 'Admin PIN must be exactly 4 digits.', 'error');
+                return;
+            }
+            adminPin = np;
+            localStorage.setItem('coffs_admin_pin', adminPin);
+            document.getElementById('newAdminPinInput').value = '';
+            showToast('Admin PIN Updated', 'Use your new PIN next time you unlock Admin.', 'success');
+        };
+
+        function renderAll() {
+            renderUserCards();
+            renderLogs();
+        }
+
+        // Boot
+        window.addEventListener('DOMContentLoaded', () => {
+            updateMuteUI();
+            updateClock();
+            setInterval(updateClock, 1000);
+            if (window.lucide) lucide.createIcons();
+            initBackend();
+        });
+    </script>
+</body>
+</html>
