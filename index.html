@@ -13,6 +13,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Browser Face Descriptor Engine (@vladmandic/face-api) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -41,7 +43,6 @@
         ::-webkit-scrollbar-thumb:hover { background: #b5a496; }
         .pin-dot { transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); }
 
-        /* Toast positioning & animation (safe on mobile + desktop) */
         #toastContainer {
             position: fixed;
             top: calc(env(safe-area-inset-top, 0px) + 12px);
@@ -68,7 +69,6 @@
             40%, 60% { transform: translate3d(6px, 0, 0); }
         }
 
-        /* Mobile modal & toast clearance */
         @media (max-width: 640px) {
             #toastContainer {
                 top: calc(env(safe-area-inset-top, 0px) + 8px);
@@ -78,26 +78,14 @@
                 max-width: none;
                 transform: none;
             }
-            #toastBanner {
-                padding: 10px 12px;
-                border-radius: 16px;
-            }
-            #toastIcon {
-                width: 34px;
-                height: 34px;
-            }
-            #adminModal,
-            #pinModal,
-            #adminPinModal,
-            #editPersonModal,
-            #confirmModal {
+            #toastBanner { padding: 10px 12px; border-radius: 16px; }
+            #toastIcon { width: 34px; height: 34px; }
+            #adminModal, #pinModal, #adminPinModal, #editPersonModal, #confirmModal, #faceModal {
                 padding-top: calc(env(safe-area-inset-top, 0px) + 74px);
                 padding-bottom: 16px;
                 align-items: flex-start;
             }
-            #adminModal > div {
-                max-height: calc(100dvh - 96px);
-            }
+            #adminModal > div { max-height: calc(100dvh - 96px); }
         }
     </style>
 </head>
@@ -129,13 +117,11 @@
                 <div id="liveDate" class="text-[11px] font-medium text-stone-500 mt-1">---</div>
             </div>
 
-            <!-- Voice Mute / Unmute Toggle -->
             <button id="muteToggleBtn" onclick="toggleMute()" title="Toggle Voice & Chime" class="p-2.5 sm:px-3 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 transition text-espresso flex items-center gap-1.5 text-xs font-semibold">
                 <i data-lucide="volume-2" id="muteIcon" class="w-4 h-4 text-mocha"></i>
                 <span id="muteLabel" class="hidden sm:inline">Sound On</span>
             </button>
 
-            <!-- Admin Panel Button -->
             <button onclick="openAdminPinPrompt()" class="flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-espresso hover:bg-stone-800 active:scale-95 transition text-white font-semibold text-sm shadow-sm">
                 <i data-lucide="shield-check" class="w-4 h-4 text-caramel"></i>
                 <span class="hidden sm:inline">Admin</span>
@@ -145,8 +131,6 @@
 
     <!-- Main Kiosk Workspace -->
     <main class="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-        <!-- Left / Main Area: User Profile Cards -->
         <section class="lg:col-span-8 flex flex-col gap-4">
             <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-stone-200/90 flex flex-col h-full">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -155,25 +139,22 @@
                             <i data-lucide="users" class="w-5 h-5 text-mocha"></i>
                             Tap Your Profile
                         </h2>
-                        <p class="text-xs text-stone-500 mt-0.5">Select your card and enter your 4-digit PIN to check in or out.</p>
+                        <p class="text-xs text-stone-500 mt-0.5">Select your card, enter your 4-digit PIN, and complete face scan.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <span id="checkedInCounter" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">0 Checked In</span>
                     </div>
                 </div>
 
-                <!-- Search filter -->
                 <div class="relative mb-4">
                     <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                     <input type="text" id="searchInput" oninput="renderUserCards()" placeholder="Search by name or role..." class="w-full pl-10 pr-4 py-3 rounded-2xl bg-cream border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 focus:border-mocha transition">
                 </div>
 
-                <!-- Responsive Profile Cards Grid -->
                 <div id="userListContainer" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 overflow-y-auto pr-1"></div>
             </div>
         </section>
 
-        <!-- Right Panel: Live Activity Log -->
         <section class="lg:col-span-4 flex flex-col gap-4">
             <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-stone-200/90 flex flex-col h-full">
                 <div class="flex items-center justify-between mb-3">
@@ -186,20 +167,19 @@
                         Live
                     </span>
                 </div>
-
                 <div id="activityLogContainer" class="flex-1 overflow-y-auto max-h-[380px] lg:max-h-[560px] space-y-2.5 pr-1"></div>
             </div>
         </section>
     </main>
 
-    <!-- TOUCH 4-DIGIT PIN PAD MODAL (Check In / Check Out) -->
+    <!-- TOUCH 4-DIGIT PIN PAD MODAL -->
     <div id="pinModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-stone-200 flex flex-col">
             <div class="p-5 pb-4 text-center border-b border-stone-100 relative bg-cream/60">
                 <button onclick="closePinModal()" class="absolute right-4 top-4 p-2 rounded-xl hover:bg-stone-200/70 text-stone-500 transition">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
-                <div id="pinModalAvatar" class="w-16 h-16 rounded-2xl text-white font-extrabold text-2xl flex items-center justify-center mx-auto mb-2.5 shadow-md"></div>
+                <div id="pinModalAvatar" class="w-16 h-16 rounded-2xl text-white font-extrabold text-2xl flex items-center justify-center mx-auto mb-2.5 shadow-md overflow-hidden"></div>
                 <h3 id="pinModalName" class="font-extrabold text-xl text-espresso"></h3>
                 <p id="pinModalStatus" class="text-xs font-medium text-stone-500 mt-1"></p>
             </div>
@@ -246,7 +226,38 @@
         </div>
     </div>
 
-    <!-- ADMIN PIN LOCK MODAL (Default: 0000) -->
+    <!-- FACE ENROLLMENT / CHECK-IN SCAN MODAL -->
+    <div id="faceModal" class="fixed inset-0 bg-espresso/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-stone-200">
+            <div class="px-5 py-4 border-b border-stone-200 bg-cream flex items-center justify-between">
+                <div>
+                    <h3 id="faceModalTitle" class="font-extrabold text-base text-espresso">Face Scan</h3>
+                    <p id="faceModalSubtitle" class="text-xs text-stone-500">Center your face in the frame.</p>
+                </div>
+                <button onclick="cancelFaceModal()" class="p-2 rounded-xl hover:bg-stone-200 text-stone-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="relative rounded-2xl overflow-hidden bg-espresso aspect-square max-h-72 mx-auto w-full flex items-center justify-center border border-stone-200">
+                    <video id="faceVideo" autoplay muted playsinline class="w-full h-full object-cover scale-x-[-1]"></video>
+                    <div id="faceStatusOverlay" class="absolute bottom-3 left-3 right-3 bg-espresso/80 text-white text-xs font-semibold px-3 py-2 rounded-xl text-center">
+                        Starting camera...
+                    </div>
+                </div>
+                <div class="flex gap-2.5">
+                    <button id="faceCaptureBtn" onclick="captureFaceFrame()" class="flex-1 py-3 rounded-2xl bg-mocha hover:bg-[#734820] text-white font-bold text-sm transition">
+                        Capture & Verify
+                    </button>
+                    <button id="faceSkipBtn" onclick="skipFaceScan()" class="px-4 py-3 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition">
+                        Skip Scan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN PIN LOCK MODAL -->
     <div id="adminPinModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-sm z-40 items-center justify-center p-4 hidden">
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xs p-6 border border-stone-200 text-center">
             <div class="w-12 h-12 rounded-2xl bg-espresso text-caramel flex items-center justify-center mx-auto mb-3">
@@ -272,7 +283,7 @@
                     </div>
                     <div>
                         <h3 class="font-extrabold text-espresso text-base sm:text-lg">COFFS Admin Panel</h3>
-                        <p class="text-xs text-stone-500">Manage staff, logs, alerts & Firebase sync</p>
+                        <p class="text-xs text-stone-500">Manage staff, faces, logs, alerts & Firebase sync</p>
                     </div>
                 </div>
                 <button onclick="closeAdminModal()" class="p-2 rounded-xl hover:bg-stone-200 text-stone-600 transition">
@@ -315,7 +326,7 @@
                     </form>
 
                     <div>
-                        <h4 class="font-bold text-sm text-espresso mb-2.5">Manage Accounts</h4>
+                        <h4 class="font-bold text-sm text-espresso mb-2.5">Manage Accounts & Enrolled Faces</h4>
                         <div id="adminUserList" class="space-y-2.5"></div>
                     </div>
                 </div>
@@ -351,7 +362,6 @@
                         <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
                             <i data-lucide="volume-2" class="w-4 h-4 text-mocha"></i> Voice & Chime Announcements
                         </h4>
-                        <p class="text-xs text-stone-500">Plays a pleasant chime and speaks: <em>"Check in successfully for [Name]"</em> or <em>"Check out successfully for [Name]"</em>.</p>
                         <div class="flex flex-wrap gap-2.5 pt-1">
                             <button onclick="toggleMute()" class="px-4 py-2 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 font-bold text-xs text-espresso flex items-center gap-1.5 transition">
                                 <i data-lucide="volume-2" class="w-4 h-4 text-mocha"></i> Toggle Mute/Unmute
@@ -381,8 +391,7 @@
                         <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
                             <i data-lucide="send" class="w-4 h-4 text-mocha"></i> Remote Phone Alerts (Webhook / ntfy.sh / Discord)
                         </h4>
-                        <p class="text-xs text-stone-500">Paste a Discord/Slack webhook URL, ntfy.sh topic URL (e.g., <code>https://ntfy.sh/coffs-alerts</code>), or custom webhook to receive instant phone alerts.</p>
-                        <input type="url" id="webhookUrlInput" placeholder="https://ntfy.sh/your-coffs-topic or webhook URL" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 bg-white">
+                        <input type="url" id="webhookUrlInput" placeholder="https://discord.com/api/webhooks/... or https://ntfy.sh/..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-mocha/40 bg-white">
                         <div class="flex flex-wrap gap-2.5">
                             <button onclick="saveWebhookUrl()" class="px-4 py-2 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-xs transition">
                                 Save Webhook URL
@@ -398,9 +407,8 @@
                 <div id="tab-settings" class="hidden space-y-5">
                     <div class="bg-cream p-4 rounded-2xl border border-stone-200 space-y-3">
                         <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
-                            <i data-lucide="camera" class="w-4 h-4 text-mocha"></i> Anti-Buddy-Punching (Shift Rules & Camera)
+                            <i data-lucide="scan-face" class="w-4 h-4 text-mocha"></i> Anti-Buddy-Punching (Face Scan, Shift Rules & Camera)
                         </h4>
-                        <p class="text-xs text-stone-500">Flags late check-ins in logs/CSV/Discord, tags the device ID, and optionally snaps a small selfie thumbnail on check-in/out.</p>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                                 <label class="text-[11px] font-bold text-stone-500 block mb-1">Shift Start (PHT)</label>
@@ -415,10 +423,16 @@
                                 <input type="text" id="deviceLabelInput" placeholder="e.g. Front Tablet" class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-sm">
                             </div>
                         </div>
-                        <label class="flex items-center gap-2 text-xs font-semibold text-espresso pt-1 cursor-pointer">
-                            <input type="checkbox" id="selfieEnabledInput" class="rounded border-stone-300 text-mocha focus:ring-mocha">
-                            Capture check-in/out selfie snapshot (falls back silently if blocked)
-                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <label class="flex items-center gap-2 text-xs font-semibold text-espresso cursor-pointer">
+                                <input type="checkbox" id="faceScanEnabledInput" class="rounded border-stone-300 text-mocha focus:ring-mocha">
+                                Require face scan after PIN on check-in/out
+                            </label>
+                            <label class="flex items-center gap-2 text-xs font-semibold text-espresso cursor-pointer">
+                                <input type="checkbox" id="faceStrictBlockInput" class="rounded border-stone-300 text-mocha focus:ring-mocha">
+                                Block check-in on face mismatch (else warn & log)
+                            </label>
+                        </div>
                         <div>
                             <button onclick="saveSecuritySettings()" class="px-4 py-2 rounded-xl bg-mocha hover:bg-[#734820] text-white font-bold text-xs transition">
                                 Save Security Settings
@@ -442,7 +456,6 @@
                         <h4 class="font-bold text-sm text-espresso flex items-center gap-2">
                             <i data-lucide="database" class="w-4 h-4 text-mocha"></i> Firebase Live Sync (#sync= Link)
                         </h4>
-                        <p class="text-xs text-stone-500">Paste your full stamp app URL or the <code>#sync=...</code> string here to connect to Firestore without editing code.</p>
                         <textarea id="manualSyncInput" rows="2" placeholder="Paste https://...#sync=... or #sync=..." class="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-xs font-mono bg-white focus:outline-none focus:ring-2 focus:ring-mocha/40"></textarea>
                         <div class="flex flex-wrap gap-2.5">
                             <button onclick="connectManualSync()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
@@ -501,16 +514,15 @@
         </div>
     </div>
 
-    <!-- Application Logic & Firebase Sync -->
     <script type="module">
         const DEFAULT_USERS = [
-            { id: 'u1', name: 'Alex Rivera', role: 'Barista', pin: '1111', color: 'bg-mocha', checkedIn: false, lastActionTime: null },
-            { id: 'u2', name: 'Maria Santos', role: 'Manager', pin: '2222', color: 'bg-emerald-700', checkedIn: true, lastActionTime: new Date(Date.now() - 38 * 60000).toISOString() },
-            { id: 'u3', name: 'Ben Torres', role: 'Cashier', pin: '3333', color: 'bg-stone-700', checkedIn: false, lastActionTime: null },
-            { id: 'u4', name: 'Sam Cruz', role: 'Staff', pin: '4444', color: 'bg-amber-700', checkedIn: false, lastActionTime: null }
+            { id: 'u1', name: 'Alex Rivera', role: 'Barista', pin: '1111', color: 'bg-mocha', checkedIn: false, lastActionTime: null, facePhoto: null, faceDescriptor: null },
+            { id: 'u2', name: 'Maria Santos', role: 'Manager', pin: '2222', color: 'bg-emerald-700', checkedIn: true, lastActionTime: new Date(Date.now() - 38 * 60000).toISOString(), facePhoto: null, faceDescriptor: null },
+            { id: 'u3', name: 'Ben Torres', role: 'Cashier', pin: '3333', color: 'bg-stone-700', checkedIn: false, lastActionTime: null, facePhoto: null, faceDescriptor: null },
+            { id: 'u4', name: 'Sam Cruz', role: 'Staff', pin: '4444', color: 'bg-amber-700', checkedIn: false, lastActionTime: null, facePhoto: null, faceDescriptor: null }
         ];
-
         const AVATAR_COLORS = ['bg-mocha', 'bg-emerald-700', 'bg-stone-800', 'bg-amber-700', 'bg-[#6F4E37]', 'bg-[#4E342E]', 'bg-slate-700'];
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
         function getOrCreateDeviceId() {
             let id = localStorage.getItem('coffs_device_id');
@@ -523,7 +535,6 @@
 
         const deviceId = getOrCreateDeviceId();
 
-        // State
         let users = [];
         let logs = [];
         let selectedUserId = null;
@@ -534,12 +545,18 @@
         let shiftStart = localStorage.getItem('coffs_shift_start') || '09:00';
         let graceMinutes = Number(localStorage.getItem('coffs_grace_minutes') ?? 5);
         let deviceLabel = localStorage.getItem('coffs_device_label') || (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop');
-        let selfieEnabled = localStorage.getItem('coffs_selfie_enabled') === 'true';
+        let faceScanEnabled = localStorage.getItem('coffs_face_scan_enabled') !== 'false';
+        let faceStrictBlock = localStorage.getItem('coffs_face_strict_block') === 'true';
+
         let firebaseDb = null;
         let firestoreFns = null;
         let isFirebaseActive = false;
+        let isClearingLogs = false;
+        let faceModelsLoaded = false;
+        let activeStream = null;
+        let faceResolve = null;
 
-        // Web Audio API Pleasant Chime
+        // Audio & Voice
         function playChime(type = 'in') {
             if (isMuted) return;
             try {
@@ -557,31 +574,22 @@
                     osc.start(ctx.currentTime + i * 0.11);
                     osc.stop(ctx.currentTime + i * 0.11 + 0.38);
                 });
-            } catch (err) {
-                console.warn('Audio chime unavailable:', err);
-            }
+            } catch (_) {}
         }
 
-        // Web Speech API Announcement
         function speakAnnouncement(text) {
             if (isMuted || !('speechSynthesis' in window)) return;
             try {
                 window.speechSynthesis.cancel();
                 const utter = new SpeechSynthesisUtterance(text);
                 utter.rate = 0.96;
-                utter.pitch = 1.02;
-                utter.volume = 1;
                 window.speechSynthesis.speak(utter);
-            } catch (err) {
-                console.warn('Speech synthesis error:', err);
-            }
+            } catch (_) {}
         }
 
         function announceCheckAction(name, action) {
             playChime(action);
-            const phrase = action === 'in'
-                ? `Check in successfully for ${name}`
-                : `Check out successfully for ${name}`;
+            const phrase = action === 'in' ? `Check in successfully for ${name}` : `Check out successfully for ${name}`;
             setTimeout(() => speakAnnouncement(phrase), 320);
         }
 
@@ -589,7 +597,7 @@
             isMuted = !isMuted;
             localStorage.setItem('coffs_muted', isMuted);
             updateMuteUI();
-            showToast(isMuted ? 'Sound Muted' : 'Sound Enabled', isMuted ? 'Voice & chime alerts paused.' : 'Voice & chime alerts active.', 'success');
+            showToast(isMuted ? 'Sound Muted' : 'Sound Enabled', isMuted ? 'Voice & chime paused.' : 'Voice & chime active.', 'success');
         };
 
         function updateMuteUI() {
@@ -608,61 +616,117 @@
             showToast('Testing Voice', 'Playing chime + speech announcement.', 'success');
         };
 
+        // Face Engine Helpers
+        async function ensureFaceModels() {
+            if (faceModelsLoaded || !window.faceapi) return false;
+            try {
+                await Promise.all([
+                    window.faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    window.faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+                    window.faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+                ]);
+                faceModelsLoaded = true;
+                return true;
+            } catch (err) {
+                console.warn('Face models unavailable, using photo fallback:', err);
+                return false;
+            }
+        }
+
+        function stopCameraStream() {
+            if (activeStream) {
+                activeStream.getTracks().forEach(t => t.stop());
+                activeStream = null;
+            }
+        }
+
+        function openFaceSession(mode, user) {
+            return new Promise(async (resolve) => {
+                faceResolve = resolve;
+                const modal = document.getElementById('faceModal');
+                const video = document.getElementById('faceVideo');
+                const status = document.getElementById('faceStatusOverlay');
+                document.getElementById('faceModalTitle').textContent = mode === 'enroll' ? `Enroll Face — ${user.name}` : `Face Scan — ${user.name}`;
+                document.getElementById('faceModalSubtitle').textContent = mode === 'enroll'
+                    ? 'Saves a reference photo and face descriptor for future check-ins.'
+                    : 'Verifies your live face against your enrolled profile.';
+                status.textContent = 'Starting camera...';
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                if (window.lucide) lucide.createIcons();
+
+                try {
+                    activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 320 } }, audio: false });
+                    video.srcObject = activeStream;
+                    await video.play();
+                    const ready = await ensureFaceModels();
+                    status.textContent = ready ? 'Face AI ready — tap Capture & Verify' : 'Camera ready (photo snapshot mode)';
+                } catch (err) {
+                    status.textContent = 'Camera blocked/unavailable — you can Skip Scan';
+                }
+            });
+        }
+
+        function finishFaceSession(result) {
+            stopCameraStream();
+            const modal = document.getElementById('faceModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            const cb = faceResolve;
+            faceResolve = null;
+            if (cb) cb(result);
+        }
+
+        window.cancelFaceModal = () => finishFaceSession({ cancelled: true });
+        window.skipFaceScan = () => finishFaceSession({ skipped: true, matched: null, score: null, photo: null, descriptor: null });
+
+        window.captureFaceFrame = async function () {
+            const video = document.getElementById('faceVideo');
+            const status = document.getElementById('faceStatusOverlay');
+            const canvas = document.createElement('canvas');
+            canvas.width = 160;
+            canvas.height = 160;
+            canvas.getContext('2d').drawImage(video, 0, 0, 160, 160);
+            const photo = canvas.toDataURL('image/jpeg', 0.55);
+
+            let descriptor = null;
+            if (faceModelsLoaded && window.faceapi && video.readyState >= 2) {
+                status.textContent = 'Analyzing face...';
+                const det = await window.faceapi
+                    .detectSingleFace(video, new window.faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.4 }))
+                    .withFaceLandmarks()
+                    .withFaceDescriptor();
+                if (det?.descriptor) {
+                    descriptor = Array.from(det.descriptor).map(n => Number(n.toFixed(4)));
+                }
+            }
+            finishFaceSession({ cancelled: false, skipped: false, photo, descriptor });
+        };
+
+        function euclideanDistance(a, b) {
+            if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return null;
+            let sum = 0;
+            for (let i = 0; i < a.length; i++) {
+                const d = a[i] - b[i];
+                sum += d * d;
+            }
+            return Number(Math.sqrt(sum).toFixed(3));
+        }
+
         // Shift Late Check (PHT)
         function isLateCheckIn(isoStr, action) {
             if (action !== 'in' || !shiftStart) return false;
             const [sh, sm] = shiftStart.split(':').map(Number);
             if (Number.isNaN(sh) || Number.isNaN(sm)) return false;
-
-            const parts = new Intl.DateTimeFormat('en-GB', {
-                timeZone: 'Asia/Manila',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false
-            }).formatToParts(new Date(isoStr));
-
+            const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(isoStr));
             const h = Number(parts.find(p => p.type === 'hour')?.value ?? 0);
             const m = Number(parts.find(p => p.type === 'minute')?.value ?? 0);
-            const actualMins = h * 60 + m;
-            const cutoffMins = sh * 60 + sm + (Number.isFinite(graceMinutes) ? graceMinutes : 0);
-            return actualMins > cutoffMins;
+            return (h * 60 + m) > (sh * 60 + sm + (Number.isFinite(graceMinutes) ? graceMinutes : 0));
         }
 
-        // Optional Compressed Selfie Snapshot
-        async function captureSelfieSnapshot() {
-            if (!selfieEnabled || !navigator.mediaDevices?.getUserMedia) return null;
-            let stream = null;
-            try {
-                stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: 'user', width: { ideal: 240 }, height: { ideal: 240 } },
-                    audio: false
-                });
-                const video = document.createElement('video');
-                video.srcObject = stream;
-                video.muted = true;
-                await video.play();
-                await new Promise(r => setTimeout(r, 180));
-
-                const canvas = document.createElement('canvas');
-                canvas.width = 160;
-                canvas.height = 160;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                return canvas.toDataURL('image/jpeg', 0.55);
-            } catch (err) {
-                console.warn('Selfie capture skipped:', err);
-                return null;
-            } finally {
-                if (stream) stream.getTracks().forEach(t => t.stop());
-            }
-        }
-
-        // Admin Alerts (Browser Notification + Fixed Webhook/ntfy.sh/Discord)
+        // Alerts & Webhooks
         window.requestNotificationPermission = async function () {
-            if (!('Notification' in window)) {
-                showToast('Not Supported', 'Your browser does not support desktop alerts.', 'error');
-                return;
-            }
+            if (!('Notification' in window)) return showToast('Not Supported', 'Browser does not support desktop alerts.', 'error');
             const perm = await Notification.requestPermission();
             updateNotifBadge();
             showToast('Notifications', `Permission status: ${perm}`, perm === 'granted' ? 'success' : 'error');
@@ -678,24 +742,17 @@
                 : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-stone-200 text-stone-600 shrink-0';
         }
 
-        function triggerAdminAlerts(name, action, isoTime, isLate, devLabel) {
+        function triggerAdminAlerts(name, action, isoTime, isLate, devLabel, faceFlag) {
             const timeStr = formatTime(isoTime);
             const actionWord = action === 'in' ? 'IN' : 'OUT';
-            const lateTag = isLate ? ' [LATE]' : '';
-            const title = `COFFS Alert: ${name} checked ${actionWord}${lateTag}`;
+            const tags = [isLate ? 'LATE' : null, faceFlag || null].filter(Boolean).join(' • ');
+            const title = `COFFS Alert: ${name} checked ${actionWord}${tags ? ` [${tags}]` : ''}`;
             const body = `${name} checked ${actionWord} at ${timeStr} (${devLabel})`;
 
             if ('Notification' in window && Notification.permission === 'granted') {
-                try {
-                    new Notification(title, { body });
-                } catch (err) {
-                    console.warn('Notification error:', err);
-                }
+                try { new Notification(title, { body }); } catch (_) {}
             }
-
-            if (webhookUrl) {
-                sendWebhookPayload(webhookUrl, title, body, { name, action: actionWord, timestamp: isoTime, isLate, device: devLabel });
-            }
+            if (webhookUrl) sendWebhookPayload(webhookUrl, title, body, { name, action: actionWord, timestamp: isoTime, isLate, device: devLabel, faceFlag });
         }
 
         async function sendWebhookPayload(url, title, body, meta) {
@@ -703,70 +760,53 @@
                 const isNtfy = url.includes('ntfy.sh');
                 const isDiscord = url.includes('discord.com/api/webhooks');
                 if (isNtfy) {
-                    await fetch(url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain' },
-                        body: `${title}\n${body}`
-                    });
+                    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: `${title}\n${body}` });
                     return;
                 }
-                const payload = isDiscord
-                    ? { content: `**${title}** — ${body}` }
-                    : { title, message: body, text: `${title}: ${body}`, ...meta };
-
-                await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-            } catch (err) {
-                console.warn('Webhook delivery warning:', err);
-            }
+                const payload = isDiscord ? { content: `**${title}** — ${body}` } : { title, message: body, text: `${title}: ${body}`, ...meta };
+                await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            } catch (_) {}
         }
 
         window.saveWebhookUrl = function () {
             webhookUrl = document.getElementById('webhookUrlInput').value.trim();
             localStorage.setItem('coffs_webhook_url', webhookUrl);
-            showToast('Webhook Saved', webhookUrl ? 'Remote phone alerts enabled.' : 'Remote alerts cleared.', 'success');
+            showToast('Webhook Saved', webhookUrl ? 'Remote alerts enabled.' : 'Remote alerts cleared.', 'success');
         };
 
         window.sendTestWebhook = function () {
             const url = document.getElementById('webhookUrlInput').value.trim() || webhookUrl;
-            if (!url) {
-                showToast('No URL', 'Enter a webhook or ntfy.sh URL first.', 'error');
-                return;
-            }
+            if (!url) return showToast('No URL', 'Enter a webhook or ntfy.sh URL first.', 'error');
             sendWebhookPayload(url, 'COFFS Alert: Test Notification', 'Your kiosk remote alert connection is working!', { action: 'TEST' });
-            showToast('Test Alert Sent', 'Check your phone / Discord / ntfy app.', 'success');
+            showToast('Test Alert Sent', 'Check your Discord / phone.', 'success');
         };
 
         window.saveSecuritySettings = function () {
             shiftStart = document.getElementById('shiftStartInput').value || '09:00';
             graceMinutes = Math.max(0, Number(document.getElementById('graceMinutesInput').value || 0));
             deviceLabel = (document.getElementById('deviceLabelInput').value || '').trim() || deviceId;
-            selfieEnabled = document.getElementById('selfieEnabledInput').checked;
+            faceScanEnabled = document.getElementById('faceScanEnabledInput').checked;
+            faceStrictBlock = document.getElementById('faceStrictBlockInput').checked;
 
             localStorage.setItem('coffs_shift_start', shiftStart);
             localStorage.setItem('coffs_grace_minutes', String(graceMinutes));
             localStorage.setItem('coffs_device_label', deviceLabel);
-            localStorage.setItem('coffs_selfie_enabled', String(selfieEnabled));
+            localStorage.setItem('coffs_face_scan_enabled', String(faceScanEnabled));
+            localStorage.setItem('coffs_face_strict_block', String(faceStrictBlock));
 
             renderLogs();
             renderAdminLogs();
-            showToast('Security Saved', `Shift ${shiftStart} (+${graceMinutes}m) • ${deviceLabel}`, 'success');
+            showToast('Security Saved', `Shift ${shiftStart} (+${graceMinutes}m) • Face ${faceScanEnabled ? 'ON' : 'OFF'}`, 'success');
         };
 
-        // Parse #sync= Base64 Firebase config
+        // Firebase Sync
         function parseSyncConfig(rawStr) {
             try {
                 const match = (rawStr || '').match(/sync=([^&]+)/);
                 if (!match) return null;
-                const decoded = decodeURIComponent(match[1]);
-                const config = JSON.parse(atob(decoded));
+                const config = JSON.parse(atob(decodeURIComponent(match[1])));
                 if (config && config.apiKey && config.projectId) return config;
-            } catch (err) {
-                console.warn('Could not parse #sync= config:', err);
-            }
+            } catch (_) {}
             return null;
         }
 
@@ -774,9 +814,7 @@
             const savedUsers = localStorage.getItem('coffs_users_v2');
             const savedLogs = localStorage.getItem('coffs_logs_v2');
             users = savedUsers ? JSON.parse(savedUsers) : DEFAULT_USERS.map(u => ({ ...u }));
-            logs = savedLogs ? JSON.parse(savedLogs) : [
-                { id: 'l1', userId: 'u2', userName: 'Maria Santos', action: 'in', timestamp: new Date(Date.now() - 38 * 60000).toISOString(), deviceId, deviceLabel, isLate: false }
-            ];
+            logs = savedLogs ? JSON.parse(savedLogs) : [];
         }
 
         function saveLocalData() {
@@ -803,19 +841,17 @@
                             users = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                             saveLocalData();
                             renderAll();
-                        } else {
-                            users.forEach(u => fs.setDoc(fs.doc(firebaseDb, 'users', u.id), u));
+                            if (!document.getElementById('adminModal')?.classList.contains('hidden')) renderAdminList();
                         }
                     });
 
                     const q = fs.query(fs.collection(firebaseDb, 'logs'), fs.orderBy('timestamp', 'desc'), fs.limit(100));
                     fs.onSnapshot(q, (snap) => {
+                        if (isClearingLogs) return;
                         logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                         saveLocalData();
                         renderLogs();
-                        if (!document.getElementById('tab-logs')?.classList.contains('hidden')) {
-                            renderAdminLogs();
-                        }
+                        if (!document.getElementById('tab-logs')?.classList.contains('hidden')) renderAdminLogs();
                     });
                 } catch (err) {
                     console.warn('Firebase connection failed, using local fallback:', err);
@@ -827,57 +863,36 @@
 
         window.connectManualSync = function () {
             const val = document.getElementById('manualSyncInput').value.trim();
-            if (!parseSyncConfig(val)) {
-                showToast('Invalid Link', 'Could not find valid #sync= config in that link.', 'error');
-                return;
-            }
+            if (!parseSyncConfig(val)) return showToast('Invalid Link', 'Could not find valid #sync= config.', 'error');
             localStorage.setItem('coffs_manual_sync', val);
-            showToast('Sync Saved', 'Reloading to connect Firebase...', 'success');
-            setTimeout(() => window.location.reload(), 900);
+            showToast('Sync Saved', 'Reloading...', 'success');
+            setTimeout(() => window.location.reload(), 800);
         };
 
         window.disconnectSync = function () {
             localStorage.removeItem('coffs_manual_sync');
             if (window.location.hash) window.location.hash = '';
             showToast('Disconnected', 'Firebase sync disconnected.', 'success');
-            setTimeout(() => window.location.reload(), 700);
+            setTimeout(() => window.location.reload(), 600);
         };
 
-        // Philippine Standard Time Helpers (Asia/Manila)
+        // Date/Time & UI Helpers
         function formatTime(isoStr) {
             if (!isoStr) return '';
-            return new Date(isoStr).toLocaleTimeString('en-PH', {
-                timeZone: 'Asia/Manila',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit'
-            }) + ' PHT';
+            return new Date(isoStr).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' PHT';
         }
         function formatShortTime(isoStr) {
             if (!isoStr) return '';
-            return new Date(isoStr).toLocaleTimeString('en-PH', {
-                timeZone: 'Asia/Manila',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
+            return new Date(isoStr).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' });
         }
         function formatFullDateTime(isoStr) {
             if (!isoStr) return '';
-            return new Date(isoStr).toLocaleString('en-PH', {
-                timeZone: 'Asia/Manila',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit'
-            }) + ' PHT';
+            return new Date(isoStr).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' PHT';
         }
         function getInitials(name) {
             return (name || '?').split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
         }
 
-        // Toast Banner
         let toastTimeout = null;
         window.showToast = function (title, message, type = 'success') {
             const container = document.getElementById('toastContainer');
@@ -909,130 +924,87 @@
             toastTimeout = setTimeout(() => container.classList.add('hidden'), 3600);
         };
 
-        // Live Clock (Philippine Standard Time)
         function updateClock() {
             const now = new Date();
             const clockEl = document.getElementById('liveClock');
             const dateEl = document.getElementById('liveDate');
-            if (clockEl) {
-                clockEl.textContent = now.toLocaleTimeString('en-PH', {
-                    timeZone: 'Asia/Manila',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit'
-                }) + ' PHT';
-            }
-            if (dateEl) {
-                dateEl.textContent = now.toLocaleDateString('en-PH', {
-                    timeZone: 'Asia/Manila',
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric'
-                });
-            }
+            if (clockEl) clockEl.textContent = now.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' PHT';
+            if (dateEl) dateEl.textContent = now.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
         }
 
-        // Render Profile Cards
+        function avatarHtml(u, cls = 'w-12 h-12 rounded-2xl text-base') {
+            if (u.facePhoto) return `<img src="${u.facePhoto}" alt="${u.name}" class="${cls} object-cover shrink-0 border border-stone-200">`;
+            return `<div class="${cls} ${u.color || 'bg-mocha'} text-white font-extrabold flex items-center justify-center shrink-0">${getInitials(u.name)}</div>`;
+        }
+
         window.renderUserCards = function () {
             const container = document.getElementById('userListContainer');
             const query = (document.getElementById('searchInput').value || '').toLowerCase();
             const filtered = users.filter(u => u.name.toLowerCase().includes(query) || (u.role || '').toLowerCase().includes(query));
-            const activeCount = users.filter(u => u.checkedIn).length;
-            document.getElementById('checkedInCounter').textContent = `${activeCount} Checked In`;
+            document.getElementById('checkedInCounter').textContent = `${users.filter(u => u.checkedIn).length} Checked In`;
 
-            if (filtered.length === 0) {
+            if (!filtered.length) {
                 container.innerHTML = `<div class="col-span-full text-center py-12 text-sm text-stone-400">No matching accounts found.</div>`;
                 return;
             }
-
             container.innerHTML = filtered.map(u => {
                 const badge = u.checkedIn
                     ? `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>Checked In</span>`
                     : `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Checked Out</span>`;
-                const lastTime = u.lastActionTime ? `Last: ${formatShortTime(u.lastActionTime)}` : 'No activity yet';
-
+                const faceTag = u.facePhoto ? 'Face Enrolled' : 'No Face';
                 return `
                     <button onclick="openPinModal('${u.id}')" class="text-left p-4 rounded-2xl border-2 border-stone-200/80 bg-cream hover:bg-white hover:border-caramel hover:shadow-md active:scale-[0.98] transition flex flex-col gap-3">
                         <div class="flex items-center gap-3 w-full">
-                            <div class="w-12 h-12 rounded-2xl ${u.color || 'bg-mocha'} text-white font-extrabold text-base flex items-center justify-center shrink-0 shadow-sm">
-                                ${getInitials(u.name)}
-                            </div>
+                            ${avatarHtml(u)}
                             <div class="flex-1 min-w-0">
                                 <div class="font-extrabold text-espresso text-base truncate">${u.name}</div>
-                                <div class="text-xs font-medium text-stone-500 truncate">${u.role || 'Staff'}</div>
+                                <div class="text-xs font-medium text-stone-500 truncate">${u.role || 'Staff'} • ${faceTag}</div>
                             </div>
                         </div>
                         <div class="flex items-center justify-between pt-2 border-t border-stone-200/70 w-full">
                             ${badge}
-                            <span class="text-[11px] font-medium text-stone-400">${lastTime}</span>
+                            <span class="text-[11px] font-medium text-stone-400">${u.lastActionTime ? 'Last: ' + formatShortTime(u.lastActionTime) : 'No activity'}</span>
                         </div>
                     </button>
                 `;
             }).join('');
         };
 
-        // Touch PIN Modal
+        // PIN Pad
         window.openPinModal = function (id) {
             const user = users.find(u => u.id === id);
             if (!user) return;
             selectedUserId = id;
             currentPin = '';
             updatePinDots();
-
             const avatar = document.getElementById('pinModalAvatar');
-            avatar.className = `w-16 h-16 rounded-2xl ${user.color || 'bg-mocha'} text-white font-extrabold text-2xl flex items-center justify-center mx-auto mb-2.5 shadow-md`;
-            avatar.textContent = getInitials(user.name);
+            avatar.innerHTML = user.facePhoto ? `<img src="${user.facePhoto}" class="w-full h-full object-cover">` : getInitials(user.name);
+            avatar.className = `w-16 h-16 rounded-2xl ${user.facePhoto ? 'bg-stone-100' : (user.color || 'bg-mocha')} text-white font-extrabold text-2xl flex items-center justify-center mx-auto mb-2.5 shadow-md overflow-hidden`;
             document.getElementById('pinModalName').textContent = user.name;
             document.getElementById('pinModalStatus').innerHTML = user.checkedIn
-                ? `<span class="text-emerald-700 font-bold">Currently Checked In</span> since ${formatShortTime(user.lastActionTime)}`
-                : `<span class="text-amber-700 font-bold">Currently Checked Out</span>`;
-
-            const btnIn = document.getElementById('btnCheckIn');
-            const btnOut = document.getElementById('btnCheckOut');
-            btnIn.classList.toggle('ring-4', !user.checkedIn);
-            btnIn.classList.toggle('ring-emerald-200', !user.checkedIn);
-            btnOut.classList.toggle('ring-4', user.checkedIn);
-            btnOut.classList.toggle('ring-amber-200', user.checkedIn);
-
-            const modal = document.getElementById('pinModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+                ? `<span class="text-emerald-700 font-bold">Checked In</span> since ${formatShortTime(user.lastActionTime)}`
+                : `<span class="text-amber-700 font-bold">Checked Out</span>`;
+            const m = document.getElementById('pinModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
             if (window.lucide) lucide.createIcons();
         };
 
-        window.closePinModal = function () {
-            const modal = document.getElementById('pinModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        window.closePinModal = () => {
+            const m = document.getElementById('pinModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
             currentPin = '';
         };
-
-        window.pressDigit = function (d) {
-            if (currentPin.length < 4) {
-                currentPin += d;
-                updatePinDots();
-            }
-        };
-        window.backspacePin = function () {
-            currentPin = currentPin.slice(0, -1);
-            updatePinDots();
-        };
-        window.clearPin = function () {
-            currentPin = '';
-            updatePinDots();
-        };
+        window.pressDigit = d => { if (currentPin.length < 4) { currentPin += d; updatePinDots(); } };
+        window.backspacePin = () => { currentPin = currentPin.slice(0, -1); updatePinDots(); };
+        window.clearPin = () => { currentPin = ''; updatePinDots(); };
 
         function updatePinDots() {
-            const dots = document.querySelectorAll('#pinDotsContainer .pin-dot');
-            dots.forEach((dot, i) => {
-                if (i < currentPin.length) {
-                    dot.classList.add('bg-mocha', 'border-mocha', 'scale-110');
-                    dot.classList.remove('bg-transparent', 'border-stone-300');
-                } else {
-                    dot.classList.remove('bg-mocha', 'border-mocha', 'scale-110');
-                    dot.classList.add('bg-transparent', 'border-stone-300');
-                }
+            document.querySelectorAll('#pinDotsContainer .pin-dot').forEach((dot, i) => {
+                dot.classList.toggle('bg-mocha', i < currentPin.length);
+                dot.classList.toggle('border-mocha', i < currentPin.length);
+                dot.classList.toggle('scale-110', i < currentPin.length);
             });
         }
 
@@ -1044,31 +1016,51 @@
             c.classList.add('shake');
             h.textContent = msg;
             h.classList.add('text-rose-600');
-            setTimeout(() => {
-                h.textContent = 'Enter your 4-digit PIN';
-                h.classList.remove('text-rose-600');
-            }, 2200);
+            setTimeout(() => { h.textContent = 'Enter your 4-digit PIN'; h.classList.remove('text-rose-600'); }, 2200);
         }
 
-        // Submit Check In / Check Out
         window.submitAction = async function (action) {
             const user = users.find(u => u.id === selectedUserId);
             if (!user) return;
-            if (currentPin.length !== 4) {
-                shakePinPad('Please enter all 4 digits');
-                return;
-            }
+            if (currentPin.length !== 4) return shakePinPad('Please enter all 4 digits');
             if (currentPin !== user.pin) {
-                shakePinPad('Incorrect PIN. Try again.');
                 currentPin = '';
                 updatePinDots();
-                return;
+                return shakePinPad('Incorrect PIN. Try again.');
+            }
+
+            let faceMatched = null;
+            let faceScore = null;
+            let faceFlag = null;
+            let selfie = null;
+
+            if (faceScanEnabled) {
+                const scan = await openFaceSession('verify', user);
+                if (scan.cancelled) return;
+                selfie = scan.photo || null;
+
+                if (scan.skipped || !scan.descriptor) {
+                    faceMatched = false;
+                    faceFlag = 'NO SCAN';
+                } else if (Array.isArray(user.faceDescriptor) && user.faceDescriptor.length) {
+                    const dist = euclideanDistance(user.faceDescriptor, scan.descriptor);
+                    faceScore = dist;
+                    faceMatched = dist !== null && dist <= 0.62;
+                    if (!faceMatched) faceFlag = 'FACE MISMATCH';
+                } else {
+                    faceMatched = null;
+                    faceFlag = 'UNENROLLED';
+                }
+
+                if (faceStrictBlock && faceMatched === false) {
+                    showToast('Face Mismatch', 'Check-in blocked by Admin face policy.', 'error');
+                    return;
+                }
             }
 
             const nowIso = new Date().toISOString();
             const isCheckIn = action === 'in';
             const isLate = isLateCheckIn(nowIso, action);
-            const selfie = await captureSelfieSnapshot();
 
             user.checkedIn = isCheckIn;
             user.lastActionTime = nowIso;
@@ -1082,7 +1074,10 @@
                 deviceId,
                 deviceLabel,
                 isLate,
-                selfie: selfie || null
+                faceMatched,
+                faceScore,
+                faceFlag,
+                selfie
             };
 
             logs.unshift(logEntry);
@@ -1100,37 +1095,33 @@
 
             closePinModal();
             renderAll();
-
             announceCheckAction(user.name, action);
-            triggerAdminAlerts(user.name, action, nowIso, isLate, deviceLabel);
+            triggerAdminAlerts(user.name, action, nowIso, isLate, deviceLabel, faceFlag);
             showToast(
-                `${user.name} ${isCheckIn ? 'Checked In' : 'Checked Out'}${isLate ? ' (Late)' : ''}`,
-                `Recorded at ${formatTime(nowIso)} • ${deviceLabel}`,
+                `${user.name} ${isCheckIn ? 'Checked In' : 'Checked Out'}${faceFlag ? ` (${faceFlag})` : ''}`,
+                `${formatTime(nowIso)} • ${deviceLabel}`,
                 action
             );
         };
 
-        // Render Sidebar Activity Log
         window.renderLogs = function () {
             const container = document.getElementById('activityLogContainer');
-            if (logs.length === 0) {
+            if (!logs.length) {
                 container.innerHTML = `<div class="text-center py-10 text-sm text-stone-400">No activity recorded yet.</div>`;
                 return;
             }
             container.innerHTML = logs.slice(0, 25).map(log => {
                 const isIn = log.action === 'in';
-                const lateBadge = log.isLate
-                    ? `<span class="ml-1.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">LATE</span>`
-                    : '';
+                const lateBadge = log.isLate ? `<span class="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">LATE</span>` : '';
+                const faceBadge = log.faceFlag ? `<span class="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">${log.faceFlag}</span>` : '';
                 const thumb = log.selfie
                     ? `<img src="${log.selfie}" alt="Snapshot" class="w-9 h-9 rounded-xl object-cover shrink-0 border border-stone-200">`
                     : `<div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}"><i data-lucide="${isIn ? 'log-in' : 'log-out'}" class="w-4 h-4"></i></div>`;
-
                 return `
                     <div class="p-3 rounded-2xl bg-cream border border-stone-100 flex items-center gap-3">
                         ${thumb}
                         <div class="flex-1 min-w-0">
-                            <p class="font-bold text-sm text-espresso truncate">${log.userName}${lateBadge}</p>
+                            <p class="font-bold text-sm text-espresso truncate">${log.userName}${lateBadge}${faceBadge}</p>
                             <p class="text-[11px] font-semibold ${isIn ? 'text-emerald-700' : 'text-amber-700'}">${isIn ? 'Checked In' : 'Checked Out'} • <span class="text-stone-500 font-medium">${log.deviceLabel || log.deviceId || 'Device'}</span></p>
                         </div>
                         <div class="text-right shrink-0">
@@ -1142,93 +1133,84 @@
             if (window.lucide) lucide.createIcons();
         };
 
-        // Admin PIN Gate
-        window.openAdminPinPrompt = function () {
+        // Admin Gate & Panel
+        window.openAdminPinPrompt = () => {
             document.getElementById('adminPinInput').value = '';
             const m = document.getElementById('adminPinModal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
+            m.classList.remove('hidden'); m.classList.add('flex');
             setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
         };
-        window.closeAdminPinModal = function () {
-            const m = document.getElementById('adminPinModal');
-            m.classList.add('hidden');
-            m.classList.remove('flex');
-        };
-        window.verifyAdminPin = function () {
-            const val = document.getElementById('adminPinInput').value.trim();
-            if (val === adminPin) {
-                closeAdminPinModal();
-                openAdminModal();
-            } else {
-                showToast('Access Denied', 'Incorrect Admin PIN.', 'error');
-                document.getElementById('adminPinInput').value = '';
-            }
+        window.closeAdminPinModal = () => { const m = document.getElementById('adminPinModal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+        window.verifyAdminPin = () => {
+            if (document.getElementById('adminPinInput').value.trim() === adminPin) { closeAdminPinModal(); openAdminModal(); }
+            else { showToast('Access Denied', 'Incorrect Admin PIN.', 'error'); document.getElementById('adminPinInput').value = ''; }
         };
 
-        // Admin Modal Controls
         window.openAdminModal = function () {
             document.getElementById('webhookUrlInput').value = webhookUrl;
             document.getElementById('shiftStartInput').value = shiftStart;
             document.getElementById('graceMinutesInput').value = String(graceMinutes);
             document.getElementById('deviceLabelInput').value = deviceLabel;
-            document.getElementById('selfieEnabledInput').checked = selfieEnabled;
+            document.getElementById('faceScanEnabledInput').checked = faceScanEnabled;
+            document.getElementById('faceStrictBlockInput').checked = faceStrictBlock;
             document.getElementById('manualSyncInput').value = localStorage.getItem('coffs_manual_sync') || '';
             updateNotifBadge();
             populateLogPersonFilter();
             renderAdminList();
             renderAdminLogs();
             const m = document.getElementById('adminModal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
+            m.classList.remove('hidden'); m.classList.add('flex');
         };
-        window.closeAdminModal = function () {
-            const m = document.getElementById('adminModal');
-            m.classList.add('hidden');
-            m.classList.remove('flex');
-        };
+        window.closeAdminModal = () => { const m = document.getElementById('adminModal'); m.classList.add('hidden'); m.classList.remove('flex'); };
 
         window.switchAdminTab = function (tabName) {
             ['people', 'logs', 'alerts', 'settings'].forEach(t => {
                 document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
                 const btn = document.getElementById(`tabBtn-${t}`);
-                if (t === tabName) {
-                    btn.classList.add('border-mocha', 'text-mocha');
-                    btn.classList.remove('border-transparent', 'text-stone-500');
-                } else {
-                    btn.classList.remove('border-mocha', 'text-mocha');
-                    btn.classList.add('border-transparent', 'text-stone-500');
-                }
+                btn.classList.toggle('border-mocha', t === tabName);
+                btn.classList.toggle('text-mocha', t === tabName);
+                btn.classList.toggle('border-transparent', t !== tabName);
+                btn.classList.toggle('text-stone-500', t !== tabName);
             });
             if (tabName === 'logs') renderAdminLogs();
             if (window.lucide) lucide.createIcons();
         };
 
-        // Admin People CRUD
         window.renderAdminList = function () {
             const list = document.getElementById('adminUserList');
             list.innerHTML = users.map(u => `
                 <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-cream border border-stone-200">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-xl ${u.color || 'bg-mocha'} text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            ${getInitials(u.name)}
-                        </div>
+                        ${avatarHtml(u, 'w-10 h-10 rounded-xl text-xs')}
                         <div class="min-w-0">
                             <p class="font-bold text-sm text-espresso truncate">${u.name}</p>
-                            <p class="text-xs text-stone-500">${u.role || 'Staff'} • PIN: <span class="font-mono font-bold text-espresso">${u.pin}</span></p>
+                            <p class="text-xs text-stone-500">${u.role || 'Staff'} • PIN: <span class="font-mono font-bold text-espresso">${u.pin}</span> • ${u.faceDescriptor ? 'Face Vector OK' : (u.facePhoto ? 'Photo Only' : 'No Face')}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="openEditPersonModal('${u.id}')" class="p-2 rounded-xl bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition" title="Edit">
-                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="promptDeletePerson('${u.id}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition" title="Remove">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
+                        <button onclick="enrollUserFace('${u.id}')" class="px-2.5 py-2 rounded-xl bg-white border border-stone-200 text-mocha hover:bg-stone-100 text-xs font-bold transition">Enroll Face</button>
+                        <button onclick="openEditPersonModal('${u.id}')" class="p-2 rounded-xl bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button onclick="promptDeletePerson('${u.id}')" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition" title="Remove"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                 </div>
             `).join('');
             if (window.lucide) lucide.createIcons();
+        };
+
+        window.enrollUserFace = async function (id) {
+            const u = users.find(x => x.id === id);
+            if (!u) return;
+            const res = await openFaceSession('enroll', u);
+            if (res.cancelled || res.skipped || !res.photo) return;
+            u.facePhoto = res.photo;
+            u.faceDescriptor = res.descriptor || null;
+            saveLocalData();
+            if (isFirebaseActive && firestoreFns) {
+                await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', u.id), u);
+            }
+            renderAdminList();
+            renderUserCards();
+            showToast('Face Enrolled', `${u.name}'s face profile saved.`, 'success');
         };
 
         window.addNewAccount = async function (e) {
@@ -1238,18 +1220,10 @@
             const pin = document.getElementById('newAccPin').value.trim();
             if (!name || !/^\d{4}$/.test(pin)) return;
 
-            const newUser = {
-                id: 'u_' + Date.now(),
-                name, role, pin,
-                color: AVATAR_COLORS[users.length % AVATAR_COLORS.length],
-                checkedIn: false,
-                lastActionTime: null
-            };
+            const newUser = { id: 'u_' + Date.now(), name, role, pin, color: AVATAR_COLORS[users.length % AVATAR_COLORS.length], checkedIn: false, lastActionTime: null, facePhoto: null, faceDescriptor: null };
             users.push(newUser);
             saveLocalData();
-            if (isFirebaseActive && firestoreFns) {
-                await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', newUser.id), newUser);
-            }
+            if (isFirebaseActive && firestoreFns) await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', newUser.id), newUser);
             e.target.reset();
             renderAdminList();
             populateLogPersonFilter();
@@ -1265,15 +1239,9 @@
             document.getElementById('editAccRole').value = u.role || '';
             document.getElementById('editAccPin').value = u.pin;
             const m = document.getElementById('editPersonModal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
+            m.classList.remove('hidden'); m.classList.add('flex');
         };
-
-        window.closeEditPersonModal = function () {
-            const m = document.getElementById('editPersonModal');
-            m.classList.add('hidden');
-            m.classList.remove('flex');
-        };
+        window.closeEditPersonModal = () => { const m = document.getElementById('editPersonModal'); m.classList.add('hidden'); m.classList.remove('flex'); };
 
         window.saveEditedPerson = async function (e) {
             e.preventDefault();
@@ -1284,9 +1252,7 @@
             u.role = document.getElementById('editAccRole').value.trim() || 'Staff';
             u.pin = document.getElementById('editAccPin').value.trim();
             saveLocalData();
-            if (isFirebaseActive && firestoreFns) {
-                await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', u.id), u);
-            }
+            if (isFirebaseActive && firestoreFns) await firestoreFns.setDoc(firestoreFns.doc(firebaseDb, 'users', u.id), u);
             closeEditPersonModal();
             renderAdminList();
             populateLogPersonFilter();
@@ -1294,61 +1260,55 @@
             showToast('Updated', `Saved changes for ${u.name}.`, 'success');
         };
 
-        // Custom Confirm Modal Helpers
         function openConfirmModal(title, message, onConfirm) {
             document.getElementById('confirmTitle').textContent = title;
             document.getElementById('confirmMessage').textContent = message;
-            const yesBtn = document.getElementById('confirmYesBtn');
-            yesBtn.onclick = () => {
-                closeConfirmModal();
-                onConfirm();
-            };
+            document.getElementById('confirmYesBtn').onclick = () => { closeConfirmModal(); onConfirm(); };
             const m = document.getElementById('confirmModal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
+            m.classList.remove('hidden'); m.classList.add('flex');
         }
-        window.closeConfirmModal = function () {
-            const m = document.getElementById('confirmModal');
-            m.classList.add('hidden');
-            m.classList.remove('flex');
-        };
+        window.closeConfirmModal = () => { const m = document.getElementById('confirmModal'); m.classList.add('hidden'); m.classList.remove('flex'); };
 
         window.promptDeletePerson = function (id) {
             const u = users.find(x => x.id === id);
             if (!u) return;
-            openConfirmModal(`Remove ${u.name}?`, 'This will remove their account from the kiosk.', async () => {
+            openConfirmModal(`Remove ${u.name}?`, 'Deletes from this kiosk and Firestore.', async () => {
                 users = users.filter(x => x.id !== id);
                 saveLocalData();
+                let deletedCloud = true;
                 if (isFirebaseActive && firestoreFns) {
-                    await firestoreFns.deleteDoc(firestoreFns.doc(firebaseDb, 'users', id));
+                    try { await firestoreFns.deleteDoc(firestoreFns.doc(firebaseDb, 'users', id)); }
+                    catch (err) { deletedCloud = false; console.error('Firestore delete user error:', err); }
                 }
                 renderAdminList();
                 populateLogPersonFilter();
                 renderAll();
-                showToast('Removed', `${u.name} has been removed.`, 'success');
+                showToast(deletedCloud ? 'Removed' : 'Partial Remove', deletedCloud ? `${u.name} removed.` : 'Removed locally; Firestore blocked delete.', deletedCloud ? 'success' : 'error');
             });
         };
 
         window.promptClearLogs = function () {
-            openConfirmModal('Clear all logs?', 'This removes all recorded check-in/out history.', async () => {
+            openConfirmModal('Clear all logs?', 'Deletes all check-in/out history from Firestore too.', async () => {
+                isClearingLogs = true;
                 logs = [];
                 saveLocalData();
+                let deletedCloud = true;
                 if (isFirebaseActive && firestoreFns) {
                     try {
                         const snap = await firestoreFns.getDocs(firestoreFns.collection(firebaseDb, 'logs'));
                         await Promise.all(snap.docs.map(d => firestoreFns.deleteDoc(d.ref)));
                     } catch (err) {
+                        deletedCloud = false;
                         console.error('Firestore log clear error:', err);
-                        showToast('Partial Clear', 'Cleared locally, but Firestore delete failed—check rules/Console.', 'error');
                     }
                 }
+                setTimeout(() => { isClearingLogs = false; }, 1200);
                 renderAdminLogs();
                 renderLogs();
-                showToast('Logs Cleared', 'All activity history removed.', 'success');
+                showToast(deletedCloud ? 'Logs Cleared' : 'Partial Clear', deletedCloud ? 'All activity history removed.' : 'Cleared locally; check Firestore rules/Console.', deletedCloud ? 'success' : 'error');
             });
         };
 
-        // Admin Logs Table & CSV Export
         function populateLogPersonFilter() {
             const sel = document.getElementById('logFilterPerson');
             const names = [...new Set([...users.map(u => u.name), ...logs.map(l => l.userName)])];
@@ -1360,8 +1320,7 @@
             const aFilter = document.getElementById('logFilterAction').value;
             const filtered = logs.filter(l => (pFilter === 'all' || l.userName === pFilter) && (aFilter === 'all' || l.action === aFilter));
             const box = document.getElementById('adminLogTableContainer');
-
-            if (filtered.length === 0) {
+            if (!filtered.length) {
                 box.innerHTML = `<div class="p-8 text-center text-sm text-stone-400">No logs match your filters.</div>`;
                 return;
             }
@@ -1370,7 +1329,7 @@
                     <thead class="bg-cream border-b border-stone-200 text-stone-500 uppercase tracking-wider">
                         <tr>
                             <th class="px-4 py-2.5">Person</th>
-                            <th class="px-4 py-2.5">Action</th>
+                            <th class="px-4 py-2.5">Action & Flags</th>
                             <th class="px-4 py-2.5">Device</th>
                             <th class="px-4 py-2.5">Photo</th>
                             <th class="px-4 py-2.5">Date & Time</th>
@@ -1381,10 +1340,9 @@
                             <tr class="hover:bg-cream/50">
                                 <td class="px-4 py-2.5 font-bold text-espresso">${l.userName}</td>
                                 <td class="px-4 py-2.5">
-                                    <span class="px-2 py-0.5 rounded-full font-bold ${l.action === 'in' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                                        ${l.action === 'in' ? 'Check In' : 'Check Out'}
-                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full font-bold ${l.action === 'in' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${l.action === 'in' ? 'Check In' : 'Check Out'}</span>
                                     ${l.isLate ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-extrabold">LATE</span>' : ''}
+                                    ${l.faceFlag ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-extrabold">${l.faceFlag}${l.faceScore != null ? ` (${l.faceScore})` : ''}</span>` : ''}
                                 </td>
                                 <td class="px-4 py-2.5 text-stone-600">${l.deviceLabel || l.deviceId || '—'}</td>
                                 <td class="px-4 py-2.5">${l.selfie ? `<img src="${l.selfie}" alt="Selfie" class="w-8 h-8 rounded-lg object-cover border border-stone-200">` : '<span class="text-stone-400">—</span>'}</td>
@@ -1397,14 +1355,10 @@
         };
 
         window.exportLogsCsv = function () {
-            if (logs.length === 0) {
-                showToast('No Logs', 'Nothing to export yet.', 'error');
-                return;
-            }
-            const header = ['Name,Action,Status,Device,DeviceId,Timestamp'];
-            const rows = logs.map(l => `"${l.userName}","${l.action === 'in' ? 'Check In' : 'Check Out'}","${l.isLate ? 'Late' : 'On Time'}","${l.deviceLabel || ''}","${l.deviceId || ''}","${formatFullDateTime(l.timestamp)}"`);
-            const csv = header.concat(rows).join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            if (!logs.length) return showToast('No Logs', 'Nothing to export yet.', 'error');
+            const header = ['Name,Action,Late,FaceFlag,FaceScore,Device,DeviceId,Timestamp'];
+            const rows = logs.map(l => `"${l.userName}","${l.action === 'in' ? 'Check In' : 'Check Out'}","${l.isLate ? 'Late' : 'On Time'}","${l.faceFlag || 'OK'}","${l.faceScore ?? ''}","${l.deviceLabel || ''}","${l.deviceId || ''}","${formatFullDateTime(l.timestamp)}"`);
+            const blob = new Blob([header.concat(rows).join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -1416,14 +1370,11 @@
 
         window.saveAdminPin = function () {
             const np = document.getElementById('newAdminPinInput').value.trim();
-            if (!/^\d{4}$/.test(np)) {
-                showToast('Invalid PIN', 'Admin PIN must be exactly 4 digits.', 'error');
-                return;
-            }
+            if (!/^\d{4}$/.test(np)) return showToast('Invalid PIN', 'Admin PIN must be 4 digits.', 'error');
             adminPin = np;
             localStorage.setItem('coffs_admin_pin', adminPin);
             document.getElementById('newAdminPinInput').value = '';
-            showToast('Admin PIN Updated', 'Use your new PIN next time you unlock Admin.', 'success');
+            showToast('Admin PIN Updated', 'Use your new PIN next time.', 'success');
         };
 
         function renderAll() {
@@ -1431,7 +1382,6 @@
             renderLogs();
         }
 
-        // Boot
         window.addEventListener('DOMContentLoaded', () => {
             updateMuteUI();
             updateClock();
