@@ -39,12 +39,21 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #d6ccc2; border-radius: 9999px; }
         ::-webkit-scrollbar-thumb:hover { background: #b5a496; }
-        .pin-dot { transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        .pin-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 9999px;
+            border: 2px solid #A8A29E;
+            background-color: #FFFFFF;
+            transition: all 0.14s ease;
+        }
+        .pin-dot[data-filled="true"],
         .pin-dot.filled {
-            background-color: #1A1A1A;
-            border-color: #1A1A1A;
-            box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.28);
-            transform: scale(1.15);
+            background-color: #111111 !important;
+            border-color: #111111 !important;
+            box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.35);
+            transform: scale(1.12);
         }
 
         #toastContainer {
@@ -191,10 +200,10 @@
             <div class="p-5">
                 <div class="mb-5">
                     <div id="pinDotsContainer" class="flex justify-center gap-4 mb-2">
-                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-400 bg-white"></div>
-                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-400 bg-white"></div>
-                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-400 bg-white"></div>
-                        <div class="pin-dot w-4 h-4 rounded-full border-2 border-stone-400 bg-white"></div>
+                        <div class="pin-dot" data-filled="false"></div>
+                        <div class="pin-dot" data-filled="false"></div>
+                        <div class="pin-dot" data-filled="false"></div>
+                        <div class="pin-dot" data-filled="false"></div>
                     </div>
                     <p id="pinHint" class="text-center text-xs font-semibold text-stone-500 tracking-widest">Enter your 4-digit PIN</p>
                 </div>
@@ -605,7 +614,7 @@
 
             if (action === 'in') {
                 const startMins = parseHhMm(shiftStart, 8 * 60);
-                const cutoffMins = startMins + grace; // 08:15 with 15m grace -> 08:16 is 1 min late
+                const cutoffMins = startMins + grace;
                 if (actual < startMins) {
                     const mins = startMins - actual;
                     return { isLate: false, deltaMinutes: -mins, timingLabel: `${mins} min early` };
@@ -617,7 +626,7 @@
                 return { isLate: true, deltaMinutes: mins, timingLabel: `${mins} min late` };
             }
 
-            const endMins = parseHhMm(shiftEnd, 19 * 60); // 19:00
+            const endMins = parseHhMm(shiftEnd, 19 * 60);
             if (actual < endMins) {
                 const mins = endMins - actual;
                 return { isLate: false, deltaMinutes: -mins, timingLabel: `${mins} min early` };
@@ -903,9 +912,8 @@
         function updatePinDots() {
             document.querySelectorAll('#pinDotsContainer .pin-dot').forEach((dot, i) => {
                 const isFilled = i < currentPin.length;
+                dot.dataset.filled = isFilled ? 'true' : 'false';
                 dot.classList.toggle('filled', isFilled);
-                dot.style.backgroundColor = isFilled ? '#1A1A1A' : '#FFFFFF';
-                dot.style.borderColor = isFilled ? '#1A1A1A' : '#A8A29E';
             });
             const hint = document.getElementById('pinHint');
             if (hint && !hint.classList.contains('text-rose-600')) {
